@@ -1,4 +1,4 @@
-type ContactConfig = { key?: string; from?: string; to?: string; deletionOnly?: boolean };
+type ContactConfig = { key?: string; from?: string; to?: string; deletionOnly?: boolean; intakeUrl?: string; intakeSecret?: string };
 const subjects = new Set([
   "General Enquiry", "Join CRUUZ Launch List", "Customer Support",
   "Business Enquiry", "Driver Enquiry", "Safety Concern",
@@ -64,6 +64,23 @@ export async function handleContact(request: Request, config: ContactConfig, sen
       !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) return reply(400, "Enter a valid name, email, subject and message.");
 
   if (config.deletionOnly && !/^Permanent account and associated data deletion requested\. Account type: (Rider|Driver|Both)$/.test(message)) return reply(400, "Invalid deletion request.");
+
+  if (config.deletionOnly) {
+    try {
+      const url = new URL(config.intakeUrl || "");
+      if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || url.pathname !== "/internal/privacy-intake" || !config.intakeSecret || config.intakeSecret.length < 32) return reply(503, "Online intake is unavailable. Contact support@cruuz.org.");
+      const role = message.split("Account type: ")[1];
+      const result = await send(url, {
+        method: "POST", redirect: "error",
+        headers: { "Authorization": "Bearer " + config.intakeSecret, "Content-Type": "application/json" },
+        body: JSON.stringify({id, role, name, email, phone}),
+        signal: AbortSignal.timeout(10000),
+      });
+      const confirmation = await result.json();
+      if (!result.ok || confirmation?.ok !== true || confirmation.reference !== id) return reply(502, "Request storage could not be confirmed. Retry or contact support.");
+      return reply(200, "Your unverified request has been recorded.", true);
+    } catch { return reply(503, "Request storage could not be confirmed. Retry or contact support."); }
+  }
 
   const key = config.key?.trim(), from = config.from?.trim(), to = config.to?.trim();
   if (!key || !from || !to || /[\r\n]/.test(from + to) || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) {
