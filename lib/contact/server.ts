@@ -1,4 +1,4 @@
-type ContactConfig = { key?: string; from?: string; to?: string };
+type ContactConfig = { key?: string; from?: string; to?: string; deletionOnly?: boolean };
 const subjects = new Set([
   "General Enquiry", "Join CRUUZ Launch List", "Customer Support",
   "Business Enquiry", "Driver Enquiry", "Safety Concern",
@@ -60,7 +60,7 @@ export async function handleContact(request: Request, config: ContactConfig, sen
   if (body.website.trim()) return reply(400, "The message could not be submitted.");
   const name = body.name.trim(), email = body.email.trim(), phone = body.phone.trim();
   const subject = body.subject.trim(), message = body.message.trim();
-  if (!name || !message || !subjects.has(subject) || /[\r\n\x00]/.test(name + email + phone) ||
+  if (!name || !message || !(config.deletionOnly ? subject === "Account and Data Deletion" : subjects.has(subject)) || /[\r\n\x00]/.test(name + email + phone) ||
       !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) return reply(400, "Enter a valid name, email, subject and message.");
 
   const key = config.key?.trim(), from = config.from?.trim(), to = config.to?.trim();
