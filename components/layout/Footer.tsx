@@ -6,6 +6,7 @@ const companyLinks = [
   { label: "FAQ", href: "/faq" },
   { label: "Terms of Service", href: "/terms" },
   { label: "Privacy Policy", href: "/privacy" },
+  { label: "Account and Data Deletion", href: "/data-deletion" },
 ];
 
 const policyLinks = [
