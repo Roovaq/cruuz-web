@@ -32,7 +32,7 @@ export default function DeletionForm() {
     finally { active.current = false; setBusy(false); }
   }
   const input = "mt-2 block w-full rounded-xl border border-white/20 bg-[#111831] p-3 text-white";
-  if (done) return <div role="status" className="space-y-2"><h3 className="font-bold">Request submitted to the messaging provider</h3><p>Reference: {id.current}</p><p>Account deletion has not yet occurred. Support must verify ownership and confirm completion.</p></div>;
+  if (done) return <div role="status" className="space-y-2"><h3 className="font-bold">Deletion request recorded — identity verification pending</h3><p>Reference: {id.current}</p><p>Account deletion has not yet occurred. Support must verify ownership and confirm completion.</p></div>;
   return <form onSubmit={submit} onChange={() => { id.current = ""; }} className="space-y-4">
     <fieldset disabled={busy} className="space-y-4">
       <label className="block">Account type<select name="role" required className={input}><option value="Rider">Rider</option><option value="Driver">Driver</option><option value="Both">Both</option></select></label>
