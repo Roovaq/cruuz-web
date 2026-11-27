@@ -90,6 +90,7 @@ const sections = [
 
         <ul>
           <li>Create and manage CRUUZ accounts.</li>
+          <li>Deliver one-time passwords (OTPs), verify account ownership, and send necessary account, booking, safety and support communications by email or WhatsApp where enabled.</li>
           <li>Provide rides, logistics, delivery, and mobility services.</li>
           <li>Connect riders with eligible drivers or service providers.</li>
           <li>Process bookings and transactions.</li>
@@ -100,6 +101,7 @@ const sections = [
           <li>Provide customer service and technical support.</li>
           <li>Improve CRUUZ products, services, safety systems, and user experience.</li>
           <li>Comply with legal, regulatory, tax, accounting, and law-enforcement requirements.</li>
+          <li>Send optional promotional communications only where permitted by law and with required consent. You may withdraw consent or request changes to communication preferences by contacting support@cruuz.org or using any opt-out provided. Necessary security and transaction messages are distinct from marketing. WhatsApp messages require the applicable permission; opting out of marketing does not itself delete your account.</li>
         </ul>
       </>
     ),
@@ -162,6 +164,7 @@ const sections = [
           <li>Drivers, riders, vendors, or providers involved in a transaction.</li>
           <li>Payment processors and settlement providers.</li>
           <li>Cloud, communications, mapping, verification, security, and technical service providers.</li>
+          <li>When WhatsApp messaging is enabled, Meta Platforms and its WhatsApp Cloud API may process telephone numbers, message content (including verification messages), message identifiers and delivery metadata to provide messaging services. Email providers may process email addresses, message content and delivery metadata. Providers may also process information under their own applicable privacy notices.</li>
           <li>Professional advisers such as auditors, accountants, or legal advisers.</li>
           <li>Regulators, courts, law-enforcement authorities, or government agencies where legally required.</li>
         </ul>
@@ -206,12 +209,15 @@ const sections = [
   {
     title: "9. Data Retention",
     body: (
+      <>
       <p>
         We retain personal information for as long as reasonably necessary to
         provide our services, maintain transaction and business records, resolve
         disputes, prevent fraud, satisfy regulatory or legal obligations, and
         enforce our agreements.
       </p>
+      <p>Account deletion requests cover associated personal information, including profile and authentication data, subject to necessary and lawful retention of transaction, tax, safety, fraud prevention and dispute records. Retention depends on the applicable obligation and purpose. Data held by service providers must also be addressed where applicable; independent providers may have separate legal obligations.</p>
+      </>
     ),
   },
   {
@@ -223,6 +229,7 @@ const sections = [
           correction of, deletion of, restriction of, or other lawful control
           over their personal information.
         </p>
+        <p>For account and associated data deletion, visit <a href="/data-deletion" className="font-semibold text-cyan-300 underline">Account and Data Deletion</a>. Identity verification may be required to prevent unauthorised deletion. Never share passwords or OTPs with support personnel.</p>
 
         <p>
           Requests may be submitted to{" "}
