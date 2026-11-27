@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import DeletionForm from "./DeletionForm";
 
 export const metadata: Metadata = {
   title: "Account and Data Deletion | CRUUZ",
@@ -17,8 +18,9 @@ export default function DataDeletionPage() {
         <section className="space-y-4 rounded-3xl border border-white/10 bg-white/[0.035] p-6 sm:p-8">
           <h2 className="text-2xl font-bold">Request permanent account deletion</h2>
           <p>Riders and drivers can request deletion without signing in or reinstalling the app. If an account deletion option is available in your app settings, you can also start there.</p>
-          <p>Use the button below to open an email to our support team. Select Rider or Driver and provide your registered email address or phone number. Send the message yourself after reviewing it. Opening the email does not submit a request.</p>
-          <a href={request} className="inline-block rounded-xl bg-cyan-300 px-5 py-3 font-bold text-[#101936]">Prepare deletion request email</a>
+          <p>Submit the form below to initiate a deletion request without the mobile app. Provide your registered contact information where possible. If you have lost access, provide a reachable email address for verification arrangements.</p>
+          <DeletionForm />
+          <a href={request} className="inline-block rounded-xl bg-cyan-300 px-5 py-3 font-bold text-[#101936]">Alternative: prepare deletion request email</a>
           <p>Alternatively, email <a className="text-cyan-300 underline" href="mailto:support@cruuz.org">support@cruuz.org</a> directly. If you have lost access to your registered contact, explain this to support.</p>
         </section>
         <section className="space-y-4 rounded-3xl border border-white/10 p-6 sm:p-8">
