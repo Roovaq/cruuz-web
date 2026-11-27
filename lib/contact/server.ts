@@ -63,6 +63,8 @@ export async function handleContact(request: Request, config: ContactConfig, sen
   if (!name || !message || !(config.deletionOnly ? subject === "Account and Data Deletion" : subjects.has(subject)) || /[\r\n\x00]/.test(name + email + phone) ||
       !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) return reply(400, "Enter a valid name, email, subject and message.");
 
+  if (config.deletionOnly && !/^Permanent account and associated data deletion requested\. Account type: (Rider|Driver|Both)$/.test(message)) return reply(400, "Invalid deletion request.");
+
   const key = config.key?.trim(), from = config.from?.trim(), to = config.to?.trim();
   if (!key || !from || !to || /[\r\n]/.test(from + to) || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) {
     return reply(503, "The contact form is temporarily unavailable. Please use the email or phone contacts shown on this page.");
@@ -72,7 +74,7 @@ export async function handleContact(request: Request, config: ContactConfig, sen
       method: "POST",
       headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `cruuz-web-contact/${id}` },
       body: JSON.stringify({ from, to: [to], reply_to: email, subject: `CRUUZ website: ${subject}`,
-        text: `Name: ${name}\nEmail: ${email}\nPhone: ${phone || "Not provided"}\nSubject: ${subject}\n\n${message}` }),
+        text: `Reference: ${id}\nName: ${name}\nEmail: ${email}\nPhone: ${phone || "Not provided"}\nSubject: ${subject}\n\n${message}` }),
       signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) return reply(502, "Your message was not confirmed. Please contact CRUUZ by email or phone before trying again.");
