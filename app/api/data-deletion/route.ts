@@ -5,5 +5,6 @@ export async function POST(request: Request) {
     key: process.env.RESEND_API_KEY,
     from: process.env.CONTACT_EMAIL_FROM || process.env.AUTH_EMAIL_FROM,
     to: "support@cruuz.org",
+    deletionOnly: true,
   });
 }
