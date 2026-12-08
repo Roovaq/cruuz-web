@@ -6,6 +6,7 @@ export async function POST(request: Request) {
     from: process.env.CONTACT_EMAIL_FROM || process.env.AUTH_EMAIL_FROM,
     to: "support@cruuz.org",
     deletionOnly: true,
+    siteOrigin: process.env.PRIVACY_SITE_ORIGIN?.trim(),
     intakeUrl: process.env.PRIVACY_INTAKE_URL,
     intakeSecret: process.env.PRIVACY_INTAKE_SECRET,
   });

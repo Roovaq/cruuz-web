@@ -28,3 +28,14 @@ test('website fails closed on invalid claims, configuration or gateway response'
  const r=await handleContact(request(),config,send);assert.ok(r.status>=500);assert.equal((await r.json()).ok,false);
  }
 });
+test('the configured public origin is checked when Next.js runs behind a proxy',async()=>{
+ const proxied=new Request('http://localhost:3000/api/data-deletion',{
+  method:'POST',headers:{origin:'https://cruuz.org','content-type':'application/json','idempotency-key':id},body:JSON.stringify(body),
+ });
+ const accepted=await handleContact(proxied,{...config,siteOrigin:'https://cruuz.org'},
+  async()=>Response.json({ok:true,reference:id}));
+ assert.equal(accepted.status,200);
+ const rejected=await handleContact(request({},'https://other.invalid'),{...config,siteOrigin:'https://cruuz.org'},
+  async()=>assert.fail('Untrusted origin reached the gateway'));
+ assert.equal(rejected.status,403);
+});

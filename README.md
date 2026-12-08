@@ -34,3 +34,11 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Account and data deletion form
+
+Set `PRIVACY_SITE_ORIGIN` to the canonical public origin (for example
+`https://cruuz.org`, with no path or trailing slash). The privacy form uses this
+origin even when a reverse proxy changes the request URL. Set
+`PRIVACY_INTAKE_URL` to the API's HTTPS `/internal/privacy-intake` endpoint
+and provision its matching `PRIVACY_INTAKE_SECRET` as a server secret.

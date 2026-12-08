@@ -1,4 +1,4 @@
-type ContactConfig = { key?: string; from?: string; to?: string; deletionOnly?: boolean; intakeUrl?: string; intakeSecret?: string };
+type ContactConfig = { key?: string; from?: string; to?: string; deletionOnly?: boolean; siteOrigin?: string; intakeUrl?: string; intakeSecret?: string };
 const subjects = new Set([
   "General Enquiry", "Join CRUUZ Launch List", "Customer Support",
   "Business Enquiry", "Driver Enquiry", "Safety Concern",
@@ -33,7 +33,7 @@ async function readBody(request: Request) {
 export async function handleContact(request: Request, config: ContactConfig, send: typeof fetch = fetch) {
   if (request.method !== "POST") return reply(405, "Use the contact form to submit a message.");
   const origin = request.headers.get("origin");
-  if (!origin || origin !== new URL(request.url).origin) return reply(403, "Please submit from the CRUUZ website.");
+  if (!origin || origin !== (config.siteOrigin || new URL(request.url).origin)) return reply(403, "Please submit from the CRUUZ website.");
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") {
     return reply(415, "Invalid message format.");
   }

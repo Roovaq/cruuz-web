@@ -14,7 +14,7 @@
     "framer-motion": "^12.41.0",
     "lucide-react": "^1.21.0",
     "mapbox-gl": "^3.30.0",
-    "next": "16.3.7",
+    "next": "16.5.1",
     "react": "19.2.4",
     "react-datepicker": "^9.1.0",
     "react-dom": "19.2.4",
@@ -26,8 +26,13 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.3.7",
+    "eslint-config-next": "16.5.1",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "engine.io-client": {
+      "ws": "8.23.1"
+    }
   }
 }
