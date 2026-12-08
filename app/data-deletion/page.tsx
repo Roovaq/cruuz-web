@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import DeletionForm from "./DeletionForm";
+import DeletionStatus from "./DeletionStatus";
 
 export const metadata: Metadata = {
   title: "Account and Data Deletion | CRUUZ",
@@ -17,12 +18,13 @@ export default function DataDeletionPage() {
         <p className="text-lg text-white/75">CRUUZ Logistics Ltd — Rider and Driver accounts</p>
         <section className="space-y-4 rounded-3xl border border-white/10 bg-white/[0.035] p-6 sm:p-8">
           <h2 className="text-2xl font-bold">Request permanent account deletion</h2>
-          <p>Riders and drivers can request deletion without signing in or reinstalling the app. If an account deletion option is available in your app settings, you can also start there.</p>
+          <p>Riders and drivers can request deletion without signing in or reinstalling the app. To start in the app, open Privacy under Account in CRUUZ Rider or Account security in CRUUZ Driver.</p>
           <p>Submit the form below to initiate a deletion request without the mobile app. Provide your registered contact information where possible. If you have lost access, provide a reachable email address for verification arrangements.</p>
           <DeletionForm />
           <a href={request} className="inline-block rounded-xl bg-cyan-300 px-5 py-3 font-bold text-[#101936]">Alternative: prepare deletion request email</a>
           <p>Alternatively, email <a className="text-cyan-300 underline" href="mailto:support@cruuz.org">support@cruuz.org</a> directly. If you have lost access to your registered contact, explain this to support.</p>
         </section>
+        <DeletionStatus />
         <section className="space-y-4 rounded-3xl border border-white/10 p-6 sm:p-8">
           <h2 className="text-2xl font-bold">Identity verification and processing</h2>
           <p>Support must verify account ownership before deletion. Additional verification may be necessary if you cannot access your registered contact. Never send passwords, OTPs, full payment card numbers or identity documents in your initial email.</p>

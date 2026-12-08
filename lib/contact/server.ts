@@ -103,3 +103,41 @@ export async function handleContact(request: Request, config: ContactConfig, sen
     return reply(502, "We could not confirm your submission. Please contact CRUUZ by email or phone before trying again.");
   }
 }
+
+const deletionStatuses = new Set(["REQUESTED","UNDER_REVIEW","WAITING_FOR_CUSTOMER","ON_HOLD","PROCESSING"]);
+
+export async function handleDeletionStatus(request: Request, config: ContactConfig, send: typeof fetch = fetch) {
+  const origin = request.headers.get("origin");
+  if (request.method !== "POST" || !origin || origin !== (config.siteOrigin || new URL(request.url).origin))
+    return reply(403, "Use the CRUUZ website to check your status.");
+  if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
+    return reply(415, "Invalid request format.");
+  let code: unknown;
+  try { code = (await readBody(request))?.code; }
+  catch { return reply(400, "Enter your private status code."); }
+  if (typeof code !== "string" || !/^[A-Za-z0-9_-]{32}$/.test(code))
+    return reply(400, "Enter your private status code.");
+
+  try {
+    const url = new URL(config.intakeUrl || "");
+    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash
+        || url.pathname !== "/internal/privacy-intake" || !config.intakeSecret || config.intakeSecret.length < 32)
+      return reply(503, "Online status is unavailable. Contact support@cruuz.org.");
+    url.pathname += "/status";
+    const result = await send(url, {
+      method: "POST", redirect: "error", cache: "no-store",
+      headers: { "Authorization": "Bearer " + config.intakeSecret, "Content-Type": "application/json" },
+      body: JSON.stringify({code}), signal: AbortSignal.timeout(10000),
+    });
+    if (result.status === 404) return reply(404, "Status code not found. Check the code or contact support@cruuz.org.");
+    if (!result.ok) return reply(503, "Could not check status. Try again or contact support@cruuz.org.");
+    const confirmation = await result.json();
+    if (confirmation?.ok !== true || !deletionStatuses.has(confirmation.status)
+        || typeof confirmation.updatedAt !== "string" || !Number.isFinite(Date.parse(confirmation.updatedAt)))
+      return reply(502, "Could not confirm the request status.");
+    return Response.json({ok:true,status:confirmation.status,updatedAt:confirmation.updatedAt},
+      {headers:{"Cache-Control":"no-store"}});
+  } catch {
+    return reply(503, "Could not check status. Try again or contact support@cruuz.org.");
+  }
+}
