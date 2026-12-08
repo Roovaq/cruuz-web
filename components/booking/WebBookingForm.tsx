@@ -1933,7 +1933,7 @@ const [
   return (
     <form
       onSubmit={handleSubmit}
-      className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]"
+      className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)] gap-8 px-4 py-8 sm:px-6 xl:grid-cols-[minmax(0,1fr)_380px]"
     >
       <div className="space-y-8">
         <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl backdrop-blur sm:p-7">
@@ -1947,7 +1947,7 @@ const [
             </h2>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
             <ModeButton
               active={bookingMode === "NOW"}
               onClick={() =>
@@ -1995,7 +1995,7 @@ const [
         </section>
 
         <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl backdrop-blur sm:p-7">
-          <div className="mb-5 flex items-center justify-between gap-4">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-400">
                 Your route
