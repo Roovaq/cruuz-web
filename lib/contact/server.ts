@@ -1,4 +1,4 @@
-type ContactConfig = { key?: string; from?: string; to?: string; deletionOnly?: boolean; siteOrigin?: string; intakeUrl?: string; intakeSecret?: string };
+type ContactConfig = { key?: string; from?: string; to?: string; deletionOnly?: boolean; syntheticOnly?: boolean; siteOrigin?: string; intakeUrl?: string; intakeSecret?: string };
 const subjects = new Set([
   "General Enquiry", "Join CRUUZ Launch List", "Customer Support",
   "Business Enquiry", "Driver Enquiry", "Safety Concern",
@@ -66,6 +66,11 @@ export async function handleContact(request: Request, config: ContactConfig, sen
   if (config.deletionOnly && !/^Permanent account and associated data deletion requested\. Account type: (Rider|Driver|Both)$/.test(message)) return reply(400, "Invalid deletion request.");
 
   if (config.deletionOnly) {
+    // This guard is enabled only on the dedicated hosted acceptance branch.
+    if (config.syntheticOnly && (!["Synthetic Gateway Acceptance", "Different Synthetic Claim"].includes(name) ||
+        email !== "privacy-smoke@example.invalid" || phone !== "")) {
+      return reply(403, "Staging only. Use the specified synthetic test details.");
+    }
     try {
       const url = new URL(config.intakeUrl || "");
       if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || url.pathname !== "/internal/privacy-intake" || !config.intakeSecret || config.intakeSecret.length < 32) return reply(503, "Online intake is unavailable. Contact support@cruuz.org.");

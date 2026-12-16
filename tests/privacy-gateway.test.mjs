@@ -62,3 +62,12 @@ test('private status lookup checks origin and forwards only the code, then filte
  assert.equal((await handleDeletionStatus(lookup({code}),cfg,async()=>Response.json({}, {status:404}))).status,404);
  assert.equal((await handleDeletionStatus(lookup({code}),cfg,async()=>Response.json({ok:true,status:'COMPLETED'}))).status,502);
 });
+
+
+test('isolated hosted intake rejects non-synthetic claims before any gateway access',async()=>{
+ const cfg={...config,syntheticOnly:true};
+ const never=async()=>assert.fail('Non-synthetic request reached gateway');
+ assert.equal((await handleContact(request(),cfg,never)).status,403);
+ assert.equal((await handleContact(request({name:'Synthetic Gateway Acceptance',email:'privacy-smoke@example.invalid',phone:'+233000000000'}),cfg,never)).status,403);
+ assert.equal((await handleContact(request({name:'Synthetic Gateway Acceptance',email:'privacy-smoke@example.invalid',phone:''}),cfg,async()=>Response.json({ok:true,reference:id},{status:201}))).status,200);
+});
