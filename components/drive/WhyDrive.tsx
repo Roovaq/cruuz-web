@@ -1,15 +1,15 @@
 const benefits = [
   {
     title: "Smart Earnings",
-    text: "Receive ride opportunities designed around demand, availability and fair driver growth.",
+    text: "Receive ride opportunities based on demand and availability, with tools designed to help you earn more.",
   },
   {
     title: "Secure Payments",
-    text: "Track trips, payouts and balances through a clear driver wallet experience.",
+    text: "Track your trips, earnings, and wallet balance clearly and securely.",
   },
   {
     title: "Driver Support",
-    text: "Get support for onboarding, safety, documents, trips and account issues.",
+    text: "Get help with onboarding, documents, safety, and account issues whenever you need it.",
   },
 ];
 
