@@ -31,12 +31,9 @@ export default function Download() {
             </Link>
 
             <span className="cursor-not-allowed rounded-2xl border border-white/20 bg-black/20 px-7 py-4 font-black text-white/65">
-              App Store · Coming Soon
+              App Store & Google Play • Coming soon
             </span>
 
-            <span className="cursor-not-allowed rounded-2xl border border-white/20 bg-black/20 px-7 py-4 font-black text-white/65">
-              Google Play · Coming Soon
-            </span>
           </div>
         </div>
 
