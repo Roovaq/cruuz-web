@@ -49,6 +49,9 @@ export default function Footer() {
             <p className="mt-3 text-sm leading-6 text-slate-400">
               Built for Africa. Ready for the World.
             </p>
+            <p className="mt-3 text-sm leading-6 text-slate-400">
+              CRUUZ Logistics Ltd • Accra, Ghana
+            </p>
           </div>
 
           {/* CONTACT */}
