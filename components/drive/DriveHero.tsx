@@ -36,8 +36,7 @@ export default function DriveHero() {
           </h1>
 
           <p className="mt-6 max-w-xl text-lg leading-8 text-white/75">
-            Join CRUUZ as a driver and access smart ride requests, secure
-            payments, fair opportunities and tools designed to help you grow.
+            The CRUUZ Driver app is ready. We’re accepting early applications so drivers can get verified before the public launch.
           </p>
 
           <div className="mt-8 flex flex-wrap gap-4">
@@ -45,7 +44,7 @@ export default function DriveHero() {
               href="/drive/apply"
               className="rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-6 py-3 font-black text-white shadow-lg shadow-violet-700/25"
             >
-              Apply to Drive
+              Apply to Drive – Get Early Access
             </a>
 
             <a

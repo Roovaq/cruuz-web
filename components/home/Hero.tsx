@@ -16,7 +16,7 @@ import { assets } from "@/lib/assets";
 
 export default function Hero() {
   return (
-    <section className="relative overflow-hidden bg-[#101936] px-4 pb-8 pt-20 sm:px-6 lg:min-h-screen lg:pb-0 lg:pt-24">
+    <section className="relative overflow-hidden bg-[#101936] px-4 pb-5 pt-20 sm:px-6 lg:min-h-screen lg:pb-0 lg:pt-24">
       {/* Background */}
       <Image
         src={assets.hero.background}
@@ -59,7 +59,7 @@ export default function Hero() {
 
       <div className="relative mx-auto grid max-w-7xl items-center gap-4 lg:min-h-[calc(100vh-6rem)] lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
         {/* Left content */}
-        <div className="z-20 max-w-2xl">
+        <div className="z-20 min-w-0 max-w-2xl">
           <motion.p
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -85,7 +85,7 @@ export default function Hero() {
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.7, delay: 0.18 }}
-            className="relative mt-6 h-[88px] w-full max-w-[410px]"
+            className="relative mt-3 h-[56px] sm:mt-6 sm:h-[88px] w-full max-w-[410px]"
           >
             <Image
               src={assets.badges.ghana}
@@ -99,10 +99,9 @@ export default function Hero() {
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.25 }}
-            className="mt-6 max-w-xl text-lg font-medium leading-8 text-white/82"
+            className="mt-3 max-w-xl text-base font-medium leading-6 sm:mt-6 sm:text-lg sm:leading-8 text-white/82"
           >
-            CRUUZ connects riders, drivers and businesses through safe,
-            reliable and rewarding transport.
+            Safe, reliable rides built for Ghana. Book on the web today — the CRUUZ app is ready and heading to the App Store & Google Play.
           </motion.p>
 
           {/* Trust points */}
@@ -110,7 +109,7 @@ export default function Hero() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.7, delay: 0.35 }}
-            className="mt-6 flex flex-wrap gap-3"
+            className="mt-4 hidden flex-wrap gap-3 sm:flex"
           >
             <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-xs font-bold text-white/70 backdrop-blur">
               <ShieldCheck className="h-4 w-4 text-violet-300" />
@@ -133,11 +132,11 @@ export default function Hero() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.42 }}
-            className="mt-8 flex flex-col gap-4 sm:flex-row"
+            className="mt-5 flex flex-col gap-3 md:mt-8 md:flex-row"
           >
             <Link
               href="/book"
-              className="group inline-flex items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-7 py-4 font-black shadow-xl shadow-violet-700/25 transition hover:scale-[1.025]"
+              className="group inline-flex min-h-12 w-full items-center justify-center gap-3 text-center md:w-auto rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-7 py-4 font-black shadow-xl shadow-violet-700/25 transition hover:scale-[1.025]"
             >
               Book a Ride
               <ArrowRight
@@ -147,21 +146,21 @@ export default function Hero() {
             </Link>
 
             <Link
-  href="/contact"
-  className="inline-flex items-center justify-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-7 py-4 font-black backdrop-blur transition hover:bg-white/15"
+  href="/contact?type=launch"
+  className="inline-flex min-h-12 w-full items-center justify-center gap-3 text-center md:w-auto rounded-2xl border border-white/20 bg-white/10 px-7 py-4 font-black backdrop-blur transition hover:bg-white/15"
 >
-  Contact CRUUZ
+  Join the Launch List
   <Mail size={18} />
 </Link>
           </motion.div>
 
-          <p className="mt-4 text-xs font-bold uppercase tracking-[0.22em] text-white/35">
-            CRUUZ mobile app launching soon
+          <p className="mt-3 text-xs font-bold tracking-wide text-white/35">
+            Web booking available now • App coming soon to App Store & Google Play
           </p>
         </div>
 
         {/* Right visual */}
-        <div className="relative min-h-[230px] w-full sm:min-h-[330px] lg:min-h-[590px]">
+        <div className="relative min-w-0 w-full sm:min-h-[330px] lg:min-h-[590px]">
           {/* Launch badge */}
           <motion.div
             initial={{ opacity: 0, y: -15 }}

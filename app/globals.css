@@ -9,6 +9,21 @@
   box-sizing: border-box;
 }
 
+html, body {
+  overflow-x: hidden;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+img, video {
+  max-width: 100%;
+}
+
+form, fieldset, input, select, textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
 html {
   scroll-behavior: smooth;
 }
