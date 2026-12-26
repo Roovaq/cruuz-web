@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function BookRidePage() {
   return (
     <main className="min-h-screen bg-[#101936] text-white">
-      <section className="border-b border-white/10 px-6 pb-10 pt-32">
+      <section className="border-b border-white/10 px-4 pb-6 pt-24 sm:px-6 sm:pb-10 sm:pt-32">
         <div className="mx-auto max-w-7xl">
           <p className="text-sm font-black uppercase tracking-[0.3em] text-violet-300">
             CRUUZ Booking
