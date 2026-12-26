@@ -25,7 +25,7 @@ export default function ContactPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-[#0b1022] px-6 pb-20 pt-32 text-white">
+        <main className="min-h-screen bg-[#0b1022] px-4 pb-10 pt-24 sm:px-6 sm:pb-20 sm:pt-32 text-white">
           <div className="mx-auto max-w-7xl">
             <div className="text-sm font-bold text-white/60">
               Loading CRUUZ contact...
@@ -96,7 +96,7 @@ function ContactPageContent() {
   }
 
   return (
-    <main className="min-h-screen bg-[#0b1022] px-6 pb-20 pt-32 text-white">
+    <main className="min-h-screen bg-[#0b1022] px-4 pb-10 pt-24 sm:px-6 sm:pb-20 sm:pt-32 text-white">
       <div className="mx-auto max-w-7xl">
         <Link
           href="/"
@@ -106,7 +106,7 @@ function ContactPageContent() {
           Back to Home
         </Link>
 
-        <div className="mt-8 grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+        <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[0.8fr_1.2fr]">
           <section>
             <p className="text-sm font-black uppercase tracking-[0.3em] text-violet-300">
               Contact CRUUZ
@@ -161,7 +161,7 @@ function ContactPageContent() {
             </div>
           </section>
 
-          <section className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6 shadow-2xl shadow-black/20 sm:p-8">
+          <section className="w-full min-w-0 rounded-[2rem] border border-white/10 bg-white/[0.04] p-4 shadow-2xl shadow-black/20 sm:p-8">
             {submitted ? (
               <div className="flex min-h-[520px] flex-col items-center justify-center text-center">
                 <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-300">
@@ -202,9 +202,9 @@ function ContactPageContent() {
 
                 <form
                   onSubmit={handleSubmit}
-                  className="mt-8 space-y-5"
+                  className="mt-6 w-full min-w-0 space-y-5"
                 >
-                  <fieldset disabled={busy} className="space-y-5">
+                  <fieldset disabled={busy} className="w-full min-w-0 space-y-5">
                   <div hidden aria-hidden="true">
                     <label>Website<input tabIndex={-1} autoComplete="off" value={website} onChange={event => setWebsite(event.target.value)} /></label>
                   </div>
