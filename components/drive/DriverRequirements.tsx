@@ -1,9 +1,9 @@
 const requirements = [
-  "Valid driver license",
+  "Valid driver’s licence",
   "Verified identity document",
-  "Vehicle document verification",
-  "Roadworthy vehicle condition",
-  "Active phone with internet access",
+  "Vehicle documents",
+  "Roadworthy vehicle",
+  "Active smartphone with internet",
   "Agreement to CRUUZ safety standards",
 ];
 
@@ -16,7 +16,7 @@ export default function DriverRequirements() {
         </p>
 
         <h2 className="mt-3 text-4xl font-black">
-          What you need to join.
+          What you need to join:
         </h2>
 
         <div className="mt-8 grid gap-4 md:grid-cols-2">
