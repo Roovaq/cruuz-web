@@ -1933,9 +1933,9 @@ const [
   return (
     <form
       onSubmit={handleSubmit}
-      className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]"
+      className="grid w-full min-w-0 gap-5 xl:gap-8 xl:grid-cols-[minmax(0,1fr)_380px]"
     >
-      <div className="space-y-8">
+      <div className="min-w-0 space-y-5 sm:space-y-8">
         <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl backdrop-blur sm:p-7">
           <div className="mb-6">
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-400">
@@ -1995,7 +1995,7 @@ const [
         </section>
 
         <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl backdrop-blur sm:p-7">
-          <div className="mb-5 flex items-center justify-between gap-4">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-400">
                 Your route
@@ -2475,7 +2475,7 @@ const [
             </h2>
 
             <p className="mt-3 text-sm text-slate-300">Pickup is required; destination is optional. Book 1–12 whole hours. Time starts when the driver verifies your PIN and starts the ride. Waiting at stops counts toward time. No automatic overtime charge.</p>
-            <label className="mt-4 block">Vehicle<select className="ml-3 rounded-xl bg-slate-800 p-3" value={hourlyVehicle} onChange={e=>setHourlyVehicle(e.target.value)}>{(hourlyPolicy?.vehicles||[]).map(v=><option key={v.vehicle} value={v.vehicle}>{v.vehicle}</option>)}</select></label>
+            <label className="mt-4 block">Vehicle<select className="mt-2 block w-full rounded-xl bg-slate-800 p-3 sm:ml-3 sm:mt-0 sm:inline-block sm:w-auto" value={hourlyVehicle} onChange={e=>setHourlyVehicle(e.target.value)}>{(hourlyPolicy?.vehicles||[]).map(v=><option key={v.vehicle} value={v.vehicle}>{v.vehicle}</option>)}</select></label>
             <p className="mt-3 text-sm text-slate-300">{hourlyPolicy?.vehicles.find(v=>v.vehicle===hourlyVehicle)?.terms}</p>
             {hourlyError&&<p role="status" className="mt-3 text-amber-300">{hourlyError}</p>}
             {!hourlyPolicy?.enabled&&<p className="mt-3 text-amber-300">Hourly bookings are awaiting tariff approval.</p>}
