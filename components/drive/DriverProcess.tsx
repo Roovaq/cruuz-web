@@ -2,22 +2,22 @@ const steps = [
   [
     "1",
     "Apply",
-    "Submit your basic driver and vehicle details.",
+    "Submit your basic details and vehicle information.",
   ],
   [
     "2",
     "Verify",
-    "Complete document, identity and vehicle verification.",
+    "Complete identity, licence, and vehicle verification.",
   ],
   [
     "3",
     "Top Up Wallet",
-    "Deposit a minimum of GHS 20 into your CRUUZ Driver Wallet. This minimum balance is required before your account can go online and start receiving ride requests.",
+    "Add a minimum of GHS 20 to your CRUUZ Driver Wallet. This balance is required before you can go online and start receiving ride requests. It helps keep the platform secure and ensures only serious drivers are activated.",
   ],
   [
     "4",
     "Go Online",
-    "Once approved and your minimum wallet balance is available, switch online and begin accepting rides.",
+    "Once approved and your minimum wallet balance is available, switch online and start accepting rides.",
   ],
 ];
 
@@ -34,7 +34,7 @@ export default function DriverProcess() {
         </h2>
 
         <p className="mx-auto mt-4 max-w-2xl text-center leading-7 text-white/65">
-          Join thousands of professional drivers on CRUUZ through a secure,
+          Join CRUUZ through a secure,
           transparent and fully verified onboarding process.
         </p>
 
