@@ -14,7 +14,7 @@ export default function Download() {
             Coming Soon
           </p>
 
-          <h2 className="mt-3 text-5xl font-black tracking-tight text-white">
+          <h2 className="mt-3 text-3xl sm:text-5xl font-black tracking-tight text-white">
             The CRUUZ App is Ready
           </h2>
 
@@ -37,10 +37,10 @@ export default function Download() {
           </div>
         </div>
 
-        <div className="relative min-h-[560px]">
+        <div className="relative min-h-[320px] md:min-h-[560px]">
           <div className="absolute inset-10 rounded-full bg-violet-400/30 blur-3xl" />
 
-          <div className="absolute bottom-0 right-8 h-[590px] w-[420px] rotate-[-5deg] lg:right-12">
+          <div className="absolute bottom-0 right-0 h-[340px] w-full max-w-[420px] md:right-8 md:h-[590px] md:rotate-[-5deg] lg:right-12">
             <Image
               src={assets.phones.appLarge}
               alt="CRUUZ App"
