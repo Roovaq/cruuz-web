@@ -101,8 +101,7 @@ export default function Hero() {
             transition={{ duration: 0.7, delay: 0.25 }}
             className="mt-6 max-w-xl text-lg font-medium leading-8 text-white/82"
           >
-            CRUUZ connects riders, drivers and businesses through safe,
-            reliable and rewarding transport.
+            Safe, reliable rides built for Ghana. Book on the web today — the CRUUZ app is ready and heading to the App Store & Google Play.
           </motion.p>
 
           {/* Trust points */}
@@ -147,16 +146,16 @@ export default function Hero() {
             </Link>
 
             <Link
-  href="/contact"
+  href="/contact?type=launch"
   className="inline-flex items-center justify-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-7 py-4 font-black backdrop-blur transition hover:bg-white/15"
 >
-  Contact CRUUZ
+  Join the Launch List
   <Mail size={18} />
 </Link>
           </motion.div>
 
           <p className="mt-4 text-xs font-bold uppercase tracking-[0.22em] text-white/35">
-            CRUUZ mobile app launching soon
+            Web booking available now • App coming soon to App Store & Google Play
           </p>
         </div>
 
