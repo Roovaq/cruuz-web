@@ -51,14 +51,14 @@ export default function RideOptions() {
     if (paused || reducedMotion) return;
 
     const timer = setInterval(() => {
-      scrollToIndex((Math.round(sliderRef.current?.scrollLeft ?? 0) / Math.max(sliderRef.current?.clientWidth ?? 1, 1) + 1) % rides.length);
+      scrollToIndex((active + 1) % rides.length);
     }, 5000);
 
     return () => clearInterval(timer);
-  }, [paused, reducedMotion, scrollToIndex]);
+  }, [active, paused, reducedMotion, scrollToIndex]);
 
   return (
-    <section id="rides" className="px-6 py-14">
+    <section id="rides" className="px-4 py-8 sm:px-6 sm:py-14">
       <div className="mx-auto mb-8 flex max-w-7xl items-end justify-between gap-5">
         <div>
           <p className="text-sm font-black uppercase tracking-[0.3em] text-violet-300">
@@ -86,11 +86,20 @@ export default function RideOptions() {
         </div>
       </div>
 
+      <p className="mx-auto mb-3 max-w-7xl text-sm text-white/65 md:hidden">Swipe to explore more ride options.</p>
       <div
         ref={sliderRef}
+        onScroll={() => {
+          const slider = sliderRef.current;
+          if (!slider) return;
+          const cards = Array.from(slider.children) as HTMLElement[];
+          const left = slider.getBoundingClientRect().left;
+          const nearest = cards.reduce((best, card, index) => Math.abs(card.getBoundingClientRect().left - left) < Math.abs(cards[best].getBoundingClientRect().left - left) ? index : best, 0);
+          setActive(nearest);
+        }}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
-        className="mx-auto flex max-w-7xl snap-x gap-5 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="relative mx-auto flex w-full min-w-0 max-w-7xl snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {rides.map((ride) => (
           <RideCard key={ride.name} {...ride} />
