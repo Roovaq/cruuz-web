@@ -100,6 +100,10 @@ export async function businessRequest<T>(
   if (!API_URL) {
     throw new BusinessApiError("CRUUZ Business API is not configured.", 503, "BUSINESS_API_NOT_CONFIGURED");
   }
+  // Only API-relative paths are permitted; do not follow a credential-bearing redirect.
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\") || /[\x00-\x20]/.test(path)) {
+    throw new BusinessApiError("Invalid CRUUZ Business API path.", 400, "BUSINESS_INVALID_PATH");
+  }
   const token = getBusinessAccessToken();
 
   if (!token) {
@@ -123,15 +127,28 @@ export async function businessRequest<T>(
     ...options,
     headers,
     cache: "no-store",
+    redirect: "error",
   });
 
-  const payload = await readResponse(response);
-
-  if (!response.ok) {
-    if (response.status === 401) {
-      clearBusinessSession();
+  // A delayed response must not erase a replacement login or expose prior-company data.
+  const assertCurrentSession = () => {
+    if (getBusinessAccessToken() !== token) {
+      throw new BusinessApiError("Your CRUUZ Business session changed. Retry with the current account.", 409, "BUSINESS_SESSION_CHANGED");
     }
+  };
+  assertCurrentSession();
+  let payload: ApiEnvelope<unknown> | null;
+  try {
+    payload = await readResponse(response);
+  } catch (error) {
+    assertCurrentSession();
+    if (response.status === 401) clearBusinessSession();
+    throw error;
+  }
+  assertCurrentSession();
+  if (response.status === 401) clearBusinessSession();
 
+  if (!response.ok || payload?.success !== true) {
     throw new BusinessApiError(
       getErrorMessage(
         payload,
@@ -142,7 +159,7 @@ export async function businessRequest<T>(
     );
   }
 
-  return (payload?.data ?? payload) as T;
+  return (payload.data ?? payload) as T;
 }
 
 function extractArray<T>(
