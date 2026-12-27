@@ -47,7 +47,9 @@ test("business authentication paths use shared fail-closed origin and preserve s
  for(const file of ["app/business/register/page.tsx","app/business/login/page.tsx","app/business/reset-password/page.tsx","lib/business/api.ts"]){
   const code=source(file); assert.match(code,/BUSINESS_API_ORIGIN/); assert.doesNotMatch(code,/http:\/\/localhost:3002/);
  }
- assert.match(source("app/business/login/page.tsx"),/mfaEnrollmentRequired \|\| loginData\?\.mustChangePassword/);
+ assert.match(source("app/business/login/page.tsx"),/classifyBusinessLogin\(data, Date.now\(\), afterMfa\)/);
+ assert.match(source("lib/business/login-security.ts"),/if \(data.mustChangePassword\)/);
+ assert.match(source("lib/business/login-security.ts"),/data.session\?\.mfaVerified !== true/);
 });
 test("public offering does not advertise unsupported scheduling or complete mobile apps",()=>{
  assert.match(source("app/business/page.tsx"),/Scheduled and recurring company rides are not yet available/);

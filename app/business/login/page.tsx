@@ -1,26 +1,12 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BUSINESS_API_ORIGIN as API_URL } from "@/lib/business/origin";
+import { classifyBusinessLogin, businessMfaProof, type BusinessLoginResponse, type BusinessLoginStep } from "@/lib/business/login-security";
+import { clearBusinessSession } from "@/lib/business/api";
 
-
-type LoginResponse = {
-  success?: boolean;
-  message?: string;
-  accessToken?: string;
-  refreshToken?: string;
-  mfaRequired?: boolean;
-  mfaEnrollmentRequired?: boolean;
-  mustChangePassword?: boolean;
-  user?: {
-    id?: string;
-    email?: string | null;
-    role?: string;
-    status?: string;
-  };
-};
 
 type BusinessContextResponse = {
   success?: boolean;
@@ -65,146 +51,103 @@ export default function BusinessLoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [securityStep, setSecurityStep] = useState<Extract<BusinessLoginStep, {kind:"challenge"|"enrollment"}> | null>(null);
+  const [code, setCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [enrollmentSecret, setEnrollmentSecret] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const inFlight = useRef(false);
+
+  function restart() {
+    setSecurityStep(null);
+    setPassword("");
+    setCode("");
+    setEnrollmentSecret("");
+    setRecoveryCodes([]);
+    setUseRecovery(false);
+    setError(null);
+  }
+
+  async function openBusiness(accessToken: string) {
+    if (!API_URL) throw new Error("CRUUZ Business authentication is not configured.");
+    const response = await fetch(`${API_URL}/business-accounts/me`, {
+      headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store",
+    });
+    const data = await readJson<BusinessContextResponse>(response);
+    if (!response.ok || data?.success !== true || !data.data?.account || !data.data.membership) {
+      throw new Error(data?.message || "No active Business membership was confirmed.");
+    }
+    const storage = rememberMe ? window.localStorage : window.sessionStorage;
+    clearBusinessSession();
+    try {
+      storage.setItem("cruuz_business_account", JSON.stringify(data.data.account));
+      storage.setItem("cruuz_business_membership", JSON.stringify(data.data.membership));
+      storage.setItem("cruuz_business_access_token", accessToken);
+    } catch {
+      clearBusinessSession();
+      throw new Error("Business session could not be stored securely in this browser.");
+    }
+    restart();
+    router.push("/business/dashboard");
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlight.current) return;
     setError(null);
-
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (!normalizedEmail) {
-      setError("Enter your business email address.");
-      return;
-    }
-
-    if (!password) {
-      setError("Enter your password.");
-      return;
-    }
-
-    if (!API_URL) {
-      setError(
-        "CRUUZ Business authentication is not configured. The API URL is missing."
-      );
-      return;
-    }
-
+    if (!API_URL) return setError("CRUUZ Business authentication is not configured.");
+    if (!securityStep && (!email.trim() || !password)) return setError("Enter your business email and password.");
+    inFlight.current = true;
     setSubmitting(true);
-
     try {
-      const loginResponse = await fetch(`${API_URL}/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          identifier: normalizedEmail,
-          password,
-        }),
-      });
-
-      const loginData =
-        await readJson<LoginResponse>(loginResponse);
-
-      if (!loginResponse.ok) {
-        setError(
-          loginData?.message ||
-            "We could not sign you in. Check your email and password."
-        );
-        return;
-      }
-
-      if (loginData?.mfaRequired) {
-        setError(
-          "Multi-factor authentication is required for this account. The Business MFA step will be connected next."
-        );
-        return;
-      }
-
-      if (loginData?.mfaEnrollmentRequired || loginData?.mustChangePassword) {
-        setError("Your account requires a security setup or password change before Business access. Contact CRUUZ support to complete the required step.");
-        return;
-      }
-
-      const accessToken = loginData?.accessToken;
-
-      if (!accessToken) {
-        setError(
-          "CRUUZ authentication succeeded but no access token was returned."
-        );
-        return;
-      }
-
-      const businessResponse = await fetch(
-        `${API_URL}/business-accounts/me`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
+      if (securityStep?.kind === "enrollment") {
+        if (!enrollmentSecret) {
+          const response = await fetch(`${API_URL}/auth/mfa/totp/enroll`, {
+            method: "POST", cache: "no-store", headers: { Authorization: `Bearer ${securityStep.accessToken}` },
+          });
+          const data = await readJson<{success?:boolean;secret?:string;message?:string}>(response);
+          if (!response.ok || data?.success !== true || !data.secret) throw new Error(data?.message || "Authenticator setup could not be started.");
+          setEnrollmentSecret(data.secret);
+          return;
         }
-      );
-
-      const businessData =
-        await readJson<BusinessContextResponse>(
-          businessResponse
-        );
-
-      if (!businessResponse.ok) {
-        setError(
-          businessData?.message ||
-            "This CRUUZ account is not connected to an active Business membership."
-        );
+        if (!/^\d{6}$/.test(code.trim())) throw new Error("Enter the six-digit authenticator code.");
+        const response = await fetch(`${API_URL}/auth/mfa/totp/confirm`, {
+          method: "POST", cache: "no-store", headers: {"Content-Type":"application/json", Authorization:`Bearer ${securityStep.accessToken}`},
+          body: JSON.stringify({token:code.trim()}),
+        });
+        const data = await readJson<{success?:boolean;recoveryCodes?:string[];message?:string}>(response);
+        if (!response.ok || data?.success !== true) throw new Error(data?.message || "Authenticator setup was not confirmed.");
+        setSecurityStep(null); setEnrollmentSecret(""); setCode("");
+        setRecoveryCodes(Array.isArray(data.recoveryCodes) ? data.recoveryCodes : []);
+        if (!data.recoveryCodes?.length) setError("Authenticator enabled. Sign in again to continue; contact support if recovery codes were not received.");
         return;
       }
 
-      if (
-        !businessData?.data?.account ||
-        !businessData?.data?.membership
-      ) {
-        setError(
-          "Your Business account information could not be loaded."
-        );
+      const afterMfa = securityStep?.kind === "challenge";
+      if (afterMfa && Date.now() >= securityStep.expiresAt) {
+        restart();
+        throw new Error("Authenticator challenge expired. Sign in again.");
+      }
+      const body = afterMfa
+        ? businessMfaProof(securityStep.challengeToken, code, useRecovery)
+        : {identifier: email.trim().toLowerCase(), password};
+      if (!afterMfa) clearBusinessSession();
+      const response = await fetch(`${API_URL}${afterMfa ? "/auth/mfa/verify-login" : "/auth/login"}`, {
+        method:"POST", cache:"no-store", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body),
+      });
+      const data = await readJson<BusinessLoginResponse>(response);
+      if (!response.ok) throw new Error(data?.message || "Sign-in was not confirmed.");
+      const step = classifyBusinessLogin(data, Date.now(), afterMfa);
+      if (step.kind === "blocked") throw new Error(step.message);
+      if (step.kind === "challenge" || step.kind === "enrollment") {
+        setPassword(""); setCode(""); setSecurityStep(step);
         return;
       }
-
-      const storage = rememberMe
-        ? window.localStorage
-        : window.sessionStorage;
-
-      const alternateStorage = rememberMe
-        ? window.sessionStorage
-        : window.localStorage;
-
-      for (const key of ["cruuz_business_access_token", "cruuz_business_account", "cruuz_business_membership"]) {
-        alternateStorage.removeItem(key);
-      }
-
-      storage.setItem(
-        "cruuz_business_access_token",
-        accessToken
-      );
-
-      storage.setItem(
-        "cruuz_business_account",
-        JSON.stringify(businessData.data.account)
-      );
-
-      storage.setItem(
-        "cruuz_business_membership",
-        JSON.stringify(businessData.data.membership)
-      );
-
-      router.push("/business/dashboard");
-    } catch (requestError) {
-      console.error(
-        "CRUUZ Business login failed:",
-        requestError
-      );
-
-      setError(
-        "CRUUZ Business could not connect to the account service. Please try again."
-      );
+      await openBusiness(step.accessToken);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "CRUUZ Business could not complete sign-in.");
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   }
@@ -236,7 +179,7 @@ export default function BusinessLoginPage() {
 
             <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">
               Sign in to manage employees, authorised riders,
-              scheduled journeys, airport transfers, cost centres,
+              on-demand journeys, airport transfers, cost centres,
               billing and company travel policies.
             </p>
 
@@ -249,7 +192,7 @@ export default function BusinessLoginPage() {
 
               <BusinessPoint
                 number="02"
-                title="Scheduled rides"
+                title="Company rides"
                 text="Plan company journeys"
               />
 
@@ -297,6 +240,29 @@ export default function BusinessLoginPage() {
                 onSubmit={handleSubmit}
                 className="mt-8 space-y-5"
               >
+                {recoveryCodes.length > 0 ? (
+                  <section className="space-y-3 rounded-xl border border-emerald-500/30 p-4">
+                    <h2 className="font-bold">Save your recovery codes now</h2>
+                    <p className="text-sm text-slate-300">Keep these privately. They are shown once. Sign in again with your authenticator after saving them.</p>
+                    <ul className="grid grid-cols-2 gap-2 font-mono text-sm">{recoveryCodes.map(value=><li key={value}>{value}</li>)}</ul>
+                    <button type="button" className="text-violet-300 font-bold" onClick={restart}>I saved my codes — sign in again</button>
+                  </section>
+                ) : securityStep ? (
+                  <section className="space-y-4 rounded-xl border border-white/15 p-4">
+                    <h2 className="font-bold">{securityStep.kind === "enrollment" ? "Set up your authenticator" : "Verify your identity"}</h2>
+                    {securityStep.kind === "enrollment" && !enrollmentSecret ? (
+                      <p className="text-sm text-slate-300">Your account requires an authenticator. Start setup to receive a private setup key.</p>
+                    ) : <>
+                      {securityStep.kind === "enrollment" && <><p className="text-sm text-slate-300">Add a time-based account in your authenticator using this setup key. Do not share it.</p><code className="block break-all rounded bg-slate-900 p-3">{enrollmentSecret}</code></>}
+                      <label className="block">
+                        <span className="mb-2 block">{useRecovery ? "Recovery code" : "Authenticator code"}</span>
+                        <input required autoComplete="one-time-code" inputMode={useRecovery?"text":"numeric"} maxLength={useRecovery?11:6} value={code} onChange={event=>setCode(event.target.value)} disabled={submitting} className="w-full rounded-xl border border-[#29415f] bg-[#071629] p-3 text-white"/>
+                      </label>
+                      {securityStep.kind === "challenge" && <button type="button" disabled={submitting} className="text-violet-300" onClick={()=>{setUseRecovery(current=>!current);setCode("");setError(null);}}>{useRecovery?"Use authenticator instead":"Use recovery code"}</button>}
+                    </>}
+                    <button type="button" disabled={submitting} className="block text-slate-300 underline" onClick={restart}>Start over</button>
+                  </section>
+                ) : <>
                 <label className="block">
                   <span className="mb-2 block text-sm font-bold text-slate-200">
                     Business email
@@ -377,6 +343,7 @@ export default function BusinessLoginPage() {
                   </Link>
                 </div>
 
+                </>}
                 {error && (
                   <div className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm leading-6 text-amber-200">
                     {error}
@@ -385,12 +352,12 @@ export default function BusinessLoginPage() {
 
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || recoveryCodes.length > 0}
                   className="inline-flex min-h-[54px] w-full items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-6 font-extrabold text-white shadow-[0_14px_35px_rgba(139,92,246,0.25)] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {submitting
                     ? "Signing in..."
-                    : "Sign in to CRUUZ Business →"}
+                    : securityStep?.kind === "enrollment" ? (enrollmentSecret ? "Confirm authenticator" : "Start authenticator setup") : securityStep ? "Verify and sign in" : "Sign in to CRUUZ Business →"}
                 </button>
               </form>
 
