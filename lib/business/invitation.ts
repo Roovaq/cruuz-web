@@ -20,50 +20,71 @@ export function tokenFromFragment(fragment: string): string {
   return invitationToken(params.get("token") || "");
 }
 
-type Envelope = {
-  success?: boolean; message?: string; error?: {message?: string};
-  accessToken?: string; mfaRequired?: boolean; mustChangePassword?: boolean;
-  data?: {membership?: {id?: string; status?: string}};
-};
+import { classifyBusinessLogin, businessMfaProof, type BusinessLoginResponse, type BusinessLoginStep } from "./login-security";
+import { resolveBusinessApiOrigin } from "./origin";
 
+type Envelope = BusinessLoginResponse & { error?: {message?: string}; secret?: string; recoveryCodes?: string[]; data?: {membership?: {id?: string; status?: string}} };
+type Challenge = Extract<BusinessLoginStep,{kind:"challenge"}>;
+export type InvitationCredential = {kind:"password";email:string;password:string} | {kind:"challenge";challenge:Challenge;code:string;recovery:boolean};
+export type InvitationStep = Challenge | Extract<BusinessLoginStep,{kind:"enrollment"}> | {kind:"accepted";accessToken:string};
+
+function secureOrigin(apiUrl:string) {
+  const base=resolveBusinessApiOrigin(apiUrl,undefined,process.env.NODE_ENV==="development");
+  if(!base) throw new Error("CRUUZ Business authentication is not configured for a secure API.");
+  return base;
+}
 async function responseBody(response: Response): Promise<Envelope> {
   try { return await response.json() as Envelope; }
   catch { throw new Error("The server returned an unreadable response. Check your membership before trying again."); }
 }
-
-export async function acceptInvitationWithPassword(
-  input: {apiUrl: string; token: string; email: string; password: string},
-  request: typeof fetch = fetch,
-): Promise<string> {
-  const token = invitationToken(input.token);
-  const email = input.email.trim().toLowerCase();
-  if (!email || !input.password) throw new Error("Enter the invited email and your existing CRUUZ password.");
-  if (!input.apiUrl) throw new Error("CRUUZ Business authentication is not configured.");
-  const api = new URL(input.apiUrl);
-  if (api.protocol !== "https:" && !(api.protocol === "http:" && ["localhost", "127.0.0.1"].includes(api.hostname))) throw new Error("Authentication requires a secure API.");
-  const base = input.apiUrl.replace(/\/+$/, "");
-  const login = await request(`${base}/auth/login`, {
-    method: "POST", cache: "no-store", redirect: "error",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({identifier: email, password: input.password}),
-  });
-  const auth = await responseBody(login);
-  if (!login.ok || auth.success === false) throw new Error(auth.message || "Sign-in failed. Check your email and password.");
-  if (auth.mfaRequired) throw new Error("This account requires MFA. Invitation acceptance with MFA is not available here yet; contact your company administrator.");
-  if (auth.mustChangePassword) throw new Error("Set your CRUUZ password using your account setup link before accepting this invitation.");
-  if (!auth.accessToken) throw new Error("Sign-in returned no access token. The invitation has not been accepted.");
-  let response: Response;
-  try {
-    response = await request(`${base}/business-accounts/member-invitations/accept`, {
-      method: "POST", cache: "no-store", redirect: "error",
-      headers: {"Content-Type": "application/json", Authorization: `Bearer ${auth.accessToken}`},
-      body: JSON.stringify({token}),
-    });
-  } catch {
-    throw new Error("The acceptance result could not be confirmed. Try signing in to the Business dashboard to check your membership before retrying.");
-  }
-  const result = await responseBody(response);
-  if (!response.ok || result.success === false) throw new Error(result.error?.message || result.message || "The invitation could not be accepted.");
-  if (!result.data?.membership?.id || result.data.membership.status !== "ACTIVE") throw new Error("The server did not confirm an active membership. Check your Business dashboard before retrying.");
-  return auth.accessToken;
+async function post(base:string,path:string,body:unknown,request:typeof fetch,accessToken?:string) {
+  const response=await request(base+path,{method:"POST",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",...(accessToken?{Authorization:"Bearer "+accessToken}:{})},body:JSON.stringify(body)});
+  return {response,data:await responseBody(response)};
 }
+
+export async function advanceInvitation(input:{apiUrl:string;token:string;credential:InvitationCredential},request:typeof fetch=fetch,now:()=>number=Date.now):Promise<InvitationStep> {
+  const token=invitationToken(input.token),base=secureOrigin(input.apiUrl),credential=input.credential;
+  let body:unknown;
+  if(credential.kind==="challenge"){
+    if(now()>=credential.challenge.expiresAt)throw new Error("Authenticator challenge expired. Sign in again.");
+    body=businessMfaProof(credential.challenge.challengeToken,credential.code,credential.recovery);
+  }else{
+    const email=credential.email.trim().toLowerCase();
+    if(!email||!credential.password)throw new Error("Enter the invited email and your existing CRUUZ password.");
+    body={identifier:email,password:credential.password};
+  }
+  const afterMfa=credential.kind==="challenge";
+  const {response,data}=await post(base,afterMfa?"/auth/mfa/verify-login":"/auth/login",body,request);
+  if(!response.ok)throw new Error(data.message||"Sign-in was not confirmed.");
+  const step=classifyBusinessLogin(data,now(),afterMfa);
+  if(step.kind==="blocked")throw new Error(step.message);
+  if(step.kind!=="ready")return step;
+  let acceptance;
+  try { acceptance=await post(base,"/business-accounts/member-invitations/accept",{token},request,step.accessToken); }
+  catch { throw new Error("The acceptance result could not be confirmed. Try signing in to the Business dashboard to check your membership before retrying."); }
+  const result=acceptance.data;
+  if(!acceptance.response.ok||result.success!==true)throw new Error(result.error?.message||result.message||"The invitation could not be accepted.");
+  if(!result.data?.membership?.id||result.data.membership.status!=="ACTIVE")throw new Error("The server did not confirm an active membership. Check your Business dashboard before retrying.");
+  return {kind:"accepted",accessToken:step.accessToken};
+}
+
+export async function enrollInvitationAuthenticator(apiUrl:string,accessToken:string,request:typeof fetch=fetch) {
+  const {response,data}=await post(secureOrigin(apiUrl),"/auth/mfa/totp/enroll",{},request,accessToken);
+  if(!response.ok||data.success!==true||!data.secret)throw new Error(data.message||"Authenticator setup could not be started.");
+  return data.secret;
+}
+export async function confirmInvitationAuthenticator(apiUrl:string,accessToken:string,code:string,request:typeof fetch=fetch) {
+  if(!/^\d{6}$/.test(code.trim()))throw new Error("Enter the six-digit authenticator code.");
+  const {response,data}=await post(secureOrigin(apiUrl),"/auth/mfa/totp/confirm",{token:code.trim()},request,accessToken);
+  if(!response.ok||data.success!==true)throw new Error(data.message||"Authenticator setup was not confirmed.");
+  // Enrollment is not an authenticated acceptance. Sign in again with MFA.
+  return Array.isArray(data.recoveryCodes)?data.recoveryCodes.filter(code=>typeof code==="string"&&code.length>0):[];
+}
+
+// Retained for callers that only support password-only authentication.
+export async function acceptInvitationWithPassword(input:{apiUrl:string;token:string;email:string;password:string},request:typeof fetch=fetch):Promise<string> {
+  const result=await advanceInvitation({apiUrl:input.apiUrl,token:input.token,credential:{kind:"password",email:input.email,password:input.password}},request);
+  if(result.kind!=="accepted")throw new Error("Continue the authenticator verification before accepting the invitation.");
+  return result.accessToken;
+}
+
