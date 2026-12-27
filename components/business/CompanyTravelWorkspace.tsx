@@ -1,9 +1,10 @@
 "use client";
 import { useCallback,useEffect,useRef,useState } from 'react';
-import { businessRequest } from '@/lib/business/api';
+import { businessRequest, BusinessApiError } from '@/lib/business/api';
 import type { BusinessContext,BusinessCostCentre,BusinessMember,BusinessDepartment } from '@/lib/business/types';
 import { BUSINESS_API_ORIGIN as API } from '@/lib/business/origin';
 import { searchCompanyPlaces, type CompanyPlace } from '@/lib/business/places';
+import { recoveryKey, readPending, rememberPending, confirmPending, type PendingRequest } from '@/lib/business/request-recovery';
 import { validCompanyAmount, companyCheckoutUrl, companyFundingStatus, companyStatementCell } from '@/lib/business/billing-safety';
 const field='w-full rounded-xl border border-white/15 bg-slate-900 p-3 text-white',button='rounded-xl bg-sky-500 px-4 py-3 font-bold text-slate-950 disabled:opacity-40';
 type Place=CompanyPlace;
@@ -40,14 +41,31 @@ export function CompanyTravelWorkspace({context,costCentres,members}:{context:Bu
  const[rows,setRows]=useState<TravelRow[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[pickup,setPickup]=useState<Place|null>(null),[dropoff,setDropoff]=useState<Place|null>(null);
  const[service,setService]=useState('GO'),[hours,setHours]=useState('1'),[vehicle,setVehicle]=useState('GO'),[policy,setPolicy]=useState<HourlyPolicy|null>(null),[centre,setCentre]=useState(context.membership.defaultCostCentreId||''),[rider,setRider]=useState(context.membership.userId),[mode,setMode]=useState('PREPAID');
  const actionInFlight=useRef(false);
+ const bookingKey=recoveryKey(context.account.id,context.membership.userId,'booking');
+ const [pendingBookings,setPendingBookings]=useState<PendingRequest<Record<string,unknown>>[]>([]);
+ useEffect(()=>{try{setPendingBookings(readPending(window.sessionStorage,bookingKey));}catch(e){setError(e instanceof Error?e.message:'Pending requests unavailable.');}},[bookingKey]);
  const reload=useCallback(async()=>{try{setRows(await businessRequest<TravelRow[]>('/business-accounts/travel'));setError('');}catch(e){setRows([]);setError(e instanceof Error?e.message:'Company travel unavailable.');}},[]);
  useEffect(()=>{const initial=setTimeout(()=>{void reload();},0);const timer=setInterval(()=>{if(document.visibilityState==='visible')void reload();},15000);return()=>{clearTimeout(initial);clearInterval(timer);};},[reload]);
  useEffect(()=>{if(!API)return;let active=true;fetch(`${API}/pricing/hourly`).then(r=>r.json()).then(data=>{if(active){setPolicy(data.policy);if(data.policy?.vehicles?.length&&!data.policy.vehicles.some((v:{vehicle:string})=>v.vehicle==='GO'))setVehicle(data.policy.vehicles[0].vehicle);}}).catch(()=>{});return()=>{active=false;};},[]);
  const canBookOthers=['OWNER','ADMIN'].includes(context.membership.role)||context.membership.canBookForOthers;
  const approve=(row:TravelRow)=>['OWNER','ADMIN'].includes(context.membership.role)||(context.membership.role==='MANAGER'&&!!context.membership.departmentId&&context.membership.departmentId===row.department_id);
  async function act(path:string,body:unknown){if(actionInFlight.current)return;actionInFlight.current=true;setBusy(true);try{await businessRequest(path,{method:'POST',body:JSON.stringify(body)});await reload();}catch(e){setError(e instanceof Error?e.message:'Company request failed.');}finally{actionInFlight.current=false;setBusy(false);}}
- function submit(e:React.FormEvent){e.preventDefault();if(actionInFlight.current)return;if(!pickup||(service!=='HOURLY'&&!dropoff)){setError('Select the required locations from search results.');return;}void act('/business-accounts/travel',{pickupAddress:`${pickup.title}, ${pickup.subtitle}`,pickupLat:pickup.latitude,pickupLng:pickup.longitude,dropoffAddress:dropoff?`${dropoff.title}, ${dropoff.subtitle}`:'',dropoffLat:dropoff?.latitude,dropoffLng:dropoff?.longitude,rideTypeId:service,hourlyHours:service==='HOURLY'?Number(hours):undefined,hourlyVehicle:service==='HOURLY'?vehicle:undefined,costCentreId:centre,riderId:rider,fundingMode:mode});}
+ async function submitBooking(body:Record<string,unknown>){
+   if(actionInFlight.current)return;
+   actionInFlight.current=true;setBusy(true);setError('');
+   try{
+     const pending=rememberPending(window.sessionStorage,bookingKey,JSON.parse(JSON.stringify(body)) as Record<string,unknown>,()=>window.crypto.randomUUID());
+     setPendingBookings(readPending(window.sessionStorage,bookingKey));
+     const result=await businessRequest<TravelRow>('/business-accounts/travel',{method:'POST',body:JSON.stringify({...pending.body,requestId:pending.requestId})});
+     if(!result?.id)throw new Error('Booking result is unconfirmed. Retry the pending request.');
+     confirmPending(window.sessionStorage,bookingKey,pending.requestId);
+     setPendingBookings(readPending(window.sessionStorage,bookingKey));await reload();
+   }catch(e){setError(e instanceof Error?e.message:'Booking result is unconfirmed. Retry the pending request.');}
+   finally{actionInFlight.current=false;setBusy(false);}
+ }
+ function submit(e:React.FormEvent){e.preventDefault();if(actionInFlight.current)return;if(!pickup||(service!=='HOURLY'&&!dropoff)){setError('Select the required locations from search results.');return;}void submitBooking({pickupAddress:`${pickup.title}, ${pickup.subtitle}`,pickupLat:pickup.latitude,pickupLng:pickup.longitude,dropoffAddress:dropoff?`${dropoff.title}, ${dropoff.subtitle}`:'',dropoffLat:dropoff?.latitude,dropoffLng:dropoff?.longitude,rideTypeId:service,hourlyHours:service==='HOURLY'?Number(hours):undefined,hourlyVehicle:service==='HOURLY'?vehicle:undefined,costCentreId:centre,riderId:rider,fundingMode:mode});}
  return <section className="space-y-6"><header><h2 className="text-2xl font-black">Company travel</h2><p className="mt-2 text-sm text-slate-400">Request a quote, get company approval, then request a driver. Approval reserves the cost centre budget and company funding. Quotes and approvals expire after 15 minutes.</p></header>{error&&<p role="alert" className="rounded-xl bg-amber-500/10 p-4 text-amber-200">{error}</p>}
+ {pendingBookings.length>0&&<div className="space-y-2 rounded-xl border border-amber-400/30 p-4"><p>Unconfirmed requests in this tab. Retry with the original details to avoid duplicate bookings.</p>{pendingBookings.map(p=><button type="button" key={p.requestId} disabled={busy} className={button} onClick={()=>void submitBooking(p.body)}>Retry {String(p.body.pickupAddress)} → {String(p.body.dropoffAddress||'Flexible destination')}</button>)}</div>}
  <form onSubmit={submit} className="grid gap-4 rounded-3xl border border-white/10 p-5 sm:grid-cols-2"><PlacePicker label="Pickup" onSelect={setPickup}/><PlacePicker label={service==='HOURLY'?'Destination (optional)':'Destination'} onSelect={setDropoff}/>
  <label>Service<select className={field} value={service} onChange={e=>setService(e.target.value)}>{['GO','COMFORT','XL','EXEC','AIRPORT','ACCESS','HOURLY'].map(t=><option key={t} disabled={t==='HOURLY'&&!policy?.enabled}>{t}</option>)}</select></label>
  <label>Cost centre<select required className={field} value={centre} onChange={e=>setCentre(e.target.value)}><option value="">Choose an assigned cost centre</option>{costCentres.filter(c=>c.status==='ACTIVE').map(c=><option key={c.id} value={c.id}>{c.name} · {c.code}</option>)}</select></label>
@@ -65,7 +83,9 @@ export function CompanyBillingWorkspace({context}:{context:BusinessContext}){
  const[data,setData]=useState<BillingData|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[amount,setAmount]=useState(''),[month,setMonth]=useState(()=>new Date().toISOString().slice(0,7)),[statement,setStatement]=useState<BillingStatement|null>(null);
  const paymentInFlight=useRef(false), statementGeneration=useRef(0);
  const repayment=useRef<{amount:number;requestId:string}|null>(null);
+ const repayKey=recoveryKey(context.account.id,context.membership.userId,'repay');
  const [paymentNotice,setPaymentNotice]=useState(''),[fundingReference,setFundingReference]=useState(()=>typeof window==='undefined'?'':new URLSearchParams(window.location.search).get('reference')||new URLSearchParams(window.location.search).get('trxref')||'');
+ useEffect(()=>{try{const pending=readPending<{amount:number}>(window.sessionStorage,repayKey)[0];repayment.current=pending?{amount:pending.body.amount,requestId:pending.requestId}:null;if(pending){setAmount(String(pending.body.amount));setPaymentNotice('An invoice repayment is unconfirmed. Retry this amount to reconcile it.');}}catch(e){setPaymentNotice(e instanceof Error?e.message:'Pending payment recovery unavailable.');}},[repayKey]);
  const reload=useCallback(async()=>{try{setData(await businessRequest<BillingData>('/business-accounts/billing'));setError('');}catch(e){setData(null);setError(e instanceof Error?e.message:'Billing unavailable.');}},[]);
  useEffect(()=>{const initial=setTimeout(()=>{void reload();},0);const timer=setInterval(()=>{if(document.visibilityState==='visible')void reload();},15000);return()=>{clearTimeout(initial);clearInterval(timer);};},[reload]);
  async function verifyFunding(reference:string){
@@ -87,13 +107,17 @@ export function CompanyBillingWorkspace({context}:{context:BusinessContext}){
  async function pay(kind:'funding'|'repay'){
    const value=validCompanyAmount(amount);
    if(paymentInFlight.current||fundingReference||value===null)return;
+   try{const pending=readPending<{amount:number}>(window.sessionStorage,repayKey)[0];repayment.current=pending?{amount:pending.body.amount,requestId:pending.requestId}:null;
    if(repayment.current&&(kind!=='repay'||repayment.current.amount!==value)){setPaymentNotice('A previous repayment is unconfirmed. Retry that same amount to reconcile it first.');return;}
-   if(kind==='repay'&&!repayment.current)repayment.current={amount:value,requestId:window.crypto.randomUUID()};
+   if(kind==='repay'&&!repayment.current){const pending=rememberPending(window.sessionStorage,repayKey,{amount:value},()=>window.crypto.randomUUID());repayment.current={amount:value,requestId:pending.requestId};}
+   }catch(e){setPaymentNotice(e instanceof Error?e.message:'Pending payment recovery unavailable.');return;}
    paymentInFlight.current=true;setBusy(true);setError('');setPaymentNotice('');
    try{
      const result=await businessRequest<{authorizationUrl:string}>(kind==='funding'?'/business-accounts/funding':'/business-accounts/billing/repay',{method:'POST',body:JSON.stringify({amount:value,...(kind==='repay'?{requestId:repayment.current?.requestId}:{})})});
-     if(kind==='funding')window.location.assign(companyCheckoutUrl(result.authorizationUrl));else{repayment.current=null;setAmount('');setPaymentNotice('Invoice repayment recorded. Review the refreshed company ledger.');await reload();}
-   }catch(error){setPaymentNotice(error instanceof Error?error.message:'Company payment result is unconfirmed. Review the ledger before retrying.');}
+     if(kind==='funding')window.location.assign(companyCheckoutUrl(result.authorizationUrl));else{if(!result||!('id' in result)||!repayment.current)throw new Error('Invoice repayment result is unconfirmed. Retry the same amount.');confirmPending(window.sessionStorage,repayKey,repayment.current.requestId);repayment.current=null;setAmount('');setPaymentNotice('Invoice repayment recorded. Review the refreshed company ledger.');await reload();}
+   }catch(error){
+     if(kind==='repay'&&error instanceof BusinessApiError&&error.code==='COMPANY_REPAYMENT_REJECTED'&&repayment.current){try{confirmPending(window.sessionStorage,repayKey,repayment.current.requestId);repayment.current=null;}catch{setPaymentNotice('Recovery storage is unavailable. Review the ledger before retrying.');return;}}
+     setPaymentNotice(error instanceof Error?error.message:'Company payment result is unconfirmed. Review the ledger before retrying.');}
    finally{paymentInFlight.current=false;setBusy(false);}
  }
  async function loadStatement(){const requestedMonth=month,generation=++statementGeneration.current;setStatement(null);try{const result=await businessRequest<BillingStatement>(`/business-accounts/billing/statement?month=${encodeURIComponent(requestedMonth)}`);if(generation===statementGeneration.current&&result.month===requestedMonth)setStatement(result);}catch(e){if(generation===statementGeneration.current)setError(e instanceof Error?e.message:'Statement unavailable.');}}
