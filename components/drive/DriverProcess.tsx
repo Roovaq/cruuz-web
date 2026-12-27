@@ -12,7 +12,7 @@ const steps = [
   [
     "3",
     "Top Up Wallet",
-    "Add a minimum of GHS 20 to your CRUUZ Driver Wallet. This balance is required before you can go online and start receiving ride requests. It helps keep the platform secure and ensures only serious drivers are activated.",
+    "Before your first online activation, have at least GHS 20 available in your CRUUZ Driver Wallet. Reserved funds do not count toward the minimum.",
   ],
   [
     "4",
@@ -69,9 +69,10 @@ export default function DriverProcess() {
                     </p>
 
                     <p className="mt-2 text-sm leading-6 text-yellow-100/90">
-                      Drivers must maintain a minimum balance of{" "}
-                      <span className="font-black">GHS 20</span> before they can
-                      go online and receive ride requests.
+                      After funded activation, a balance below{" "}
+                      <span className="font-black">GHS 20 available</span> allows
+                      a 24-hour grace period. Restore the available balance before expiry
+                      to continue receiving new offers. Active trips may be completed.
                     </p>
                   </div>
                 )}

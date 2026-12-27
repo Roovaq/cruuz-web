@@ -1,10 +1,11 @@
 "use client";
-import { useCallback,useEffect,useState } from 'react';
+import { useCallback,useEffect,useRef,useState } from 'react';
 import { businessRequest } from '@/lib/business/api';
 import type { BusinessContext,BusinessCostCentre,BusinessMember,BusinessDepartment } from '@/lib/business/types';
-const API=process.env.NEXT_PUBLIC_CRUUZ_API_URL||process.env.NEXT_PUBLIC_API_BASE_URL||'http://localhost:3002';
+import { BUSINESS_API_ORIGIN as API } from '@/lib/business/origin';
+import { searchCompanyPlaces, type CompanyPlace } from '@/lib/business/places';
 const field='w-full rounded-xl border border-white/15 bg-slate-900 p-3 text-white',button='rounded-xl bg-sky-500 px-4 py-3 font-bold text-slate-950 disabled:opacity-40';
-type Place={id:string;title:string;subtitle:string;latitude:number;longitude:number};
+type Place=CompanyPlace;
 type HourlyVehicle = {vehicle:string;terms?:string};
 type HourlyPolicy = {enabled?:boolean;vehicles?:HourlyVehicle[]};
 type TravelRow = {id:string;department_id?:string;fare:number|string;status:string;funding_mode:string;trip_status?:string;reject_reason?:string;trip_id?:string;rider_pin?:string;requested_by?:string;request:{pickupAddress:string;dropoffAddress?:string;rideTypeId:string;hourlyHours?:number}};
@@ -15,15 +16,31 @@ type TravelPolicy = {id:string;name:string;status:string;maximum_fare_per_trip?:
 function PlacePicker({label,onSelect}:{label:string;onSelect:(p:Place|null)=>void}){
  const[selected,setSelected]=useState(false);
  const[query,setQuery]=useState(''),[results,setResults]=useState<Place[]>([]),[error,setError]=useState('');
- useEffect(()=>{if(selected||query.trim().length<2){return;}const controller=new AbortController(),timer=setTimeout(()=>{void fetch(`${API}/maps/search-places?q=${encodeURIComponent(query)}`,{signal:controller.signal}).then(async r=>{if(!r.ok)throw new Error('Location search unavailable.');return r.json();}).then(data=>setResults(data.places||[])).catch(e=>{if(!controller.signal.aborted)setError(e.message);});},350);return()=>{clearTimeout(timer);controller.abort();};},[query,selected]);
- return <label className="block space-y-2"><span>{label}</span><input value={query} className={field} placeholder="Search a location" onChange={e=>{setSelected(false);setQuery(e.target.value);onSelect(null);setError('');}}/>{error&&<span className="text-amber-300">{error}</span>}{results.length>0&&<div className="max-h-48 overflow-y-auto rounded-xl bg-slate-900">{results.map(p=><button type="button" key={p.id} className="block w-full p-3 text-left hover:bg-slate-800" onClick={()=>{setSelected(true);setQuery(p.title);setResults([]);onSelect(p);}}>{p.title}<span className="ml-2 text-xs text-slate-400">{p.subtitle}</span></button>)}</div>}</label>;
+ const generation=useRef(0);
+ useEffect(()=>{
+   if(selected||query.trim().length<2)return;
+   const controller=new AbortController(), current=generation.current;
+   const timer=setTimeout(()=>{
+     void searchCompanyPlaces(businessRequest,query,controller.signal).then(places=>{
+       if(!controller.signal.aborted&&current===generation.current){
+         setResults(places);setError(places.length?'':'No matching locations found.');
+       }
+     }).catch(error=>{
+       if(!controller.signal.aborted&&current===generation.current){
+         setResults([]);setError(error instanceof Error?error.message:'Location search unavailable.');
+       }
+     });
+   },350);
+   return()=>{clearTimeout(timer);controller.abort();};
+ },[query,selected]);
+ return <div className="block space-y-2"><label className="block space-y-2"><span>{label}</span><input value={query} maxLength={120} className={field} placeholder="Search a location" onChange={e=>{generation.current++;setSelected(false);setQuery(e.target.value);setResults([]);onSelect(null);setError('');}}/></label>{error&&<span role="status" className="text-amber-300">{error}</span>}{results.length>0&&<div className="max-h-48 overflow-y-auto rounded-xl bg-slate-900">{results.map(p=><button type="button" key={p.id} className="block w-full p-3 text-left hover:bg-slate-800" onClick={()=>{generation.current++;setSelected(true);setQuery(p.title);setResults([]);setError('');onSelect(p);}}>{p.title}<span className="ml-2 text-xs text-slate-400">{p.subtitle}</span></button>)}</div>}</div>;
 }
 export function CompanyTravelWorkspace({context,costCentres,members}:{context:BusinessContext;costCentres:BusinessCostCentre[];members:BusinessMember[]}){
  const[rows,setRows]=useState<TravelRow[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[pickup,setPickup]=useState<Place|null>(null),[dropoff,setDropoff]=useState<Place|null>(null);
  const[service,setService]=useState('GO'),[hours,setHours]=useState('1'),[vehicle,setVehicle]=useState('GO'),[policy,setPolicy]=useState<HourlyPolicy|null>(null),[centre,setCentre]=useState(context.membership.defaultCostCentreId||''),[rider,setRider]=useState(context.membership.userId),[mode,setMode]=useState('PREPAID');
  const reload=useCallback(async()=>{try{setRows(await businessRequest<TravelRow[]>('/business-accounts/travel'));setError('');}catch(e){setRows([]);setError(e instanceof Error?e.message:'Company travel unavailable.');}},[]);
  useEffect(()=>{const initial=setTimeout(()=>{void reload();},0);const timer=setInterval(()=>{if(document.visibilityState==='visible')void reload();},15000);return()=>{clearTimeout(initial);clearInterval(timer);};},[reload]);
- useEffect(()=>{let active=true;fetch(`${API}/pricing/hourly`).then(r=>r.json()).then(data=>{if(active){setPolicy(data.policy);if(data.policy?.vehicles?.length&&!data.policy.vehicles.some((v:{vehicle:string})=>v.vehicle==='GO'))setVehicle(data.policy.vehicles[0].vehicle);}}).catch(()=>{});return()=>{active=false;};},[]);
+ useEffect(()=>{if(!API)return;let active=true;fetch(`${API}/pricing/hourly`).then(r=>r.json()).then(data=>{if(active){setPolicy(data.policy);if(data.policy?.vehicles?.length&&!data.policy.vehicles.some((v:{vehicle:string})=>v.vehicle==='GO'))setVehicle(data.policy.vehicles[0].vehicle);}}).catch(()=>{});return()=>{active=false;};},[]);
  const canBookOthers=['OWNER','ADMIN'].includes(context.membership.role)||context.membership.canBookForOthers;
  const approve=(row:TravelRow)=>['OWNER','ADMIN'].includes(context.membership.role)||(context.membership.role==='MANAGER'&&!!context.membership.departmentId&&context.membership.departmentId===row.department_id);
  async function act(path:string,body:unknown){setBusy(true);try{await businessRequest(path,{method:'POST',body:JSON.stringify(body)});await reload();}catch(e){setError(e instanceof Error?e.message:'Company request failed.');}finally{setBusy(false);}}

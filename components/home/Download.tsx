@@ -15,11 +15,11 @@ export default function Download() {
           </p>
 
           <h2 className="mt-3 text-3xl sm:text-5xl font-black tracking-tight text-white">
-            The CRUUZ App is Ready
+            The CRUUZ Apps Are Coming
           </h2>
 
           <p className="mt-5 max-w-md text-lg leading-8 text-white/80">
-            You can already book rides on the website. The full mobile app for riders and drivers is complete and being prepared for the App Store and Google Play. Join the list and we’ll notify you the moment it’s available to download.
+            Explore web booking while the Rider and Driver apps undergo final acceptance for the App Store and Google Play. Join the launch list for availability updates.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">

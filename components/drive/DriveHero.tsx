@@ -36,7 +36,7 @@ export default function DriveHero() {
           </h1>
 
           <p className="mt-6 max-w-xl text-lg leading-8 text-white/75">
-            The CRUUZ Driver app is ready. We’re accepting early applications so drivers can get verified before the public launch.
+            The CRUUZ Driver app is being prepared for release. Apply early to begin driver verification.
           </p>
 
           <div className="mt-8 flex flex-wrap gap-4">

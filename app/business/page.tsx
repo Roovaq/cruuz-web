@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import Navbar from "@/components/layout/Navbar";
 
 const businessFeatures = [
   {
@@ -10,8 +9,8 @@ const businessFeatures = [
   },
   {
     icon: "02",
-    title: "Scheduled Rides",
-    description: "Plan meetings, shifts and recurring journeys.",
+    title: "On-demand Company Rides",
+    description: "Request a fare quote, obtain approval and request a driver when ready.",
   },
   {
     icon: "03",
@@ -31,7 +30,7 @@ const businessFeatures = [
   {
     icon: "06",
     title: "Company Billing",
-    description: "Manage company travel activity and monthly invoicing.",
+    description: "Track company travel, prepaid funding and approved invoice billing.",
   },
   {
     icon: "07",
@@ -55,7 +54,6 @@ const benefits = [
 export default function BusinessPage() {
   return (
     <main className="min-h-screen bg-[#061326] text-white">
-      <Navbar />
 
       {/* HERO */}
       <section className="relative overflow-hidden border-b border-white/10">
@@ -77,8 +75,7 @@ export default function BusinessPage() {
               </h1>
 
               <p className="mt-6 max-w-[610px] text-lg leading-8 text-slate-300">
-                One platform to manage employee rides, airport transfers,
-                departments, cost centres and billing — all in one place.
+                One platform for approved companies to manage on-demand employee rides, airport transfers, departments, cost centres and billing. Scheduled and recurring company rides are not yet available.
               </p>
 
               <div className="mt-8 flex flex-wrap gap-4">

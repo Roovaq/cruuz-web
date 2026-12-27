@@ -17,7 +17,6 @@ import type { LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect,useState } from "react";
 
-import Navbar from "@/components/layout/Navbar";
 import { BusinessDepartmentForm } from "@/components/business/management/forms/BusinessDepartmentForm";
 import { BusinessCostCentreForm } from "@/components/business/management/forms/BusinessCostCentreForm";
 import { BusinessInvitationForm } from "@/components/business/management/forms/BusinessInvitationForm";
@@ -408,7 +407,6 @@ function PortalFrame({
 }) {
   return (
     <main className="min-h-screen bg-[#061326] text-white">
-      <Navbar />
 
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_12%,rgba(139,92,246,0.12),transparent_30%),radial-gradient(circle_at_88%_18%,rgba(14,165,233,0.08),transparent_28%)]" />
 

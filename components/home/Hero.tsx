@@ -101,7 +101,7 @@ export default function Hero() {
             transition={{ duration: 0.7, delay: 0.25 }}
             className="mt-3 max-w-xl text-base font-medium leading-6 sm:mt-6 sm:text-lg sm:leading-8 text-white/82"
           >
-            Safe, reliable rides built for Ghana. Book on the web today — the CRUUZ app is ready and heading to the App Store & Google Play.
+            Safe, reliable mobility built for Ghana. Explore web booking and join the launch list while CRUUZ prepares its Rider and Driver apps for release.
           </motion.p>
 
           {/* Trust points */}

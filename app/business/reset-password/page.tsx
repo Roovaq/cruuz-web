@@ -3,9 +3,8 @@
 import { FormEvent, Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import Navbar from "@/components/layout/Navbar";
+import { BUSINESS_API_ORIGIN as API_URL } from "@/lib/business/origin";
 
-const API_URL = process.env.NEXT_PUBLIC_CRUUZ_API_URL;
 const inputClass =
   "w-full rounded-xl border border-[#29415f] bg-[#071629] px-4 py-3.5 text-white outline-none transition placeholder:text-slate-600 focus:border-violet-400 focus:ring-2 focus:ring-violet-500/10 disabled:opacity-60";
 
@@ -79,7 +78,7 @@ function BusinessPasswordResetContent() {
 
   return (
     <main className="min-h-screen bg-[#061326] text-white">
-      <Navbar />
+
       <section className="relative mx-auto flex min-h-[calc(100vh-84px)] max-w-xl items-center px-6 py-14">
         <div className="w-full rounded-[28px] border border-[#29415f] bg-[#0a1b32]/95 p-7 shadow-2xl md:p-9">
           <p className="text-xs font-black uppercase tracking-[0.22em] text-violet-400">CRUUZ Business</p>
@@ -129,7 +128,7 @@ export default function BusinessPasswordResetPage() {
     <Suspense
       fallback={
         <main className="min-h-screen bg-[#070611] text-white">
-          <Navbar />
+
           <div className="flex min-h-[70vh] items-center justify-center px-6">
             <p className="text-sm font-semibold text-slate-400">
               Loading password recovery...

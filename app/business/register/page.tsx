@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import Navbar from "@/components/layout/Navbar";
+import { BUSINESS_API_ORIGIN as API_URL } from "@/lib/business/origin";
 
 type FormState = {
   legalName: string;
@@ -60,8 +60,6 @@ const initialForm: FormState = {
   confirmPassword: "",
 };
 
-const API_URL =
-  process.env.NEXT_PUBLIC_CRUUZ_API_URL ?? "http://localhost:3002";
 
 const inputClass =
   "w-full rounded-xl border border-[#29415f] bg-[#091a31] px-4 py-3.5 text-white outline-none transition placeholder:text-slate-600 focus:border-violet-400 focus:ring-2 focus:ring-violet-500/10";
@@ -118,6 +116,10 @@ export default function BusinessRegisterPage() {
       return;
     }
 
+    if (!API_URL) {
+      setError("CRUUZ Business registration is not configured. Please contact CRUUZ.");
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -174,7 +176,6 @@ export default function BusinessRegisterPage() {
   if (result?.account) {
     return (
       <main className="min-h-screen bg-[#061326] text-white">
-        <Navbar />
 
         <section className="relative overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(139,92,246,0.13),transparent_35%),radial-gradient(circle_at_80%_20%,rgba(14,165,233,0.10),transparent_35%)]" />
@@ -258,7 +259,6 @@ export default function BusinessRegisterPage() {
 
   return (
     <main className="min-h-screen bg-[#061326] text-white">
-      <Navbar />
 
       <section className="relative overflow-hidden border-b border-white/10">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgba(139,92,246,0.13),transparent_32%),radial-gradient(circle_at_85%_10%,rgba(14,165,233,0.09),transparent_30%)]" />

@@ -5,7 +5,7 @@ export default function DriveCTA() {
         <h2 className="text-4xl font-black">Ready to drive with CRUUZ?</h2>
 
         <p className="mx-auto mt-4 max-w-xl leading-8 text-white/80">
-          Join early and get verified before the public launch. The Driver app is ready — we’re opening applications now.
+          Join the early driver application process and prepare for verification before public launch.
         </p>
 
         <a

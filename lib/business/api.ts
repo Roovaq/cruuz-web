@@ -11,10 +11,7 @@ import type {
   InvitationInput,
 } from "./types";
 
-const API_URL =
-  process.env.NEXT_PUBLIC_CRUUZ_API_URL ||
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  "http://localhost:3002";
+import { BUSINESS_API_ORIGIN as API_URL } from "./origin";
 
 const ACCESS_TOKEN_KEY = "cruuz_business_access_token";
 const ACCOUNT_KEY = "cruuz_business_account";
@@ -100,6 +97,9 @@ export async function businessRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
+  if (!API_URL) {
+    throw new BusinessApiError("CRUUZ Business API is not configured.", 503, "BUSINESS_API_NOT_CONFIGURED");
+  }
   const token = getBusinessAccessToken();
 
   if (!token) {

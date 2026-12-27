@@ -3,9 +3,8 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Navbar from "@/components/layout/Navbar";
+import { BUSINESS_API_ORIGIN as API_URL } from "@/lib/business/origin";
 
-const API_URL = process.env.NEXT_PUBLIC_CRUUZ_API_URL;
 
 type LoginResponse = {
   success?: boolean;
@@ -13,6 +12,7 @@ type LoginResponse = {
   accessToken?: string;
   refreshToken?: string;
   mfaRequired?: boolean;
+  mfaEnrollmentRequired?: boolean;
   mustChangePassword?: boolean;
   user?: {
     id?: string;
@@ -120,6 +120,11 @@ export default function BusinessLoginPage() {
         return;
       }
 
+      if (loginData?.mfaEnrollmentRequired || loginData?.mustChangePassword) {
+        setError("Your account requires a security setup or password change before Business access. Contact CRUUZ support to complete the required step.");
+        return;
+      }
+
       const accessToken = loginData?.accessToken;
 
       if (!accessToken) {
@@ -170,9 +175,9 @@ export default function BusinessLoginPage() {
         ? window.sessionStorage
         : window.localStorage;
 
-      alternateStorage.removeItem(
-        "cruuz_business_access_token"
-      );
+      for (const key of ["cruuz_business_access_token", "cruuz_business_account", "cruuz_business_membership"]) {
+        alternateStorage.removeItem(key);
+      }
 
       storage.setItem(
         "cruuz_business_access_token",
@@ -206,7 +211,6 @@ export default function BusinessLoginPage() {
 
   return (
     <main className="min-h-screen bg-[#061326] text-white">
-      <Navbar />
 
       <section className="relative min-h-screen">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(139,92,246,0.16),transparent_34%),radial-gradient(circle_at_82%_18%,rgba(14,165,233,0.10),transparent_30%)]" />
