@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BUSINESS_API_ORIGIN as API_URL } from "@/lib/business/origin";
 import { classifyBusinessLogin, businessMfaProof, type BusinessLoginResponse, type BusinessLoginStep } from "@/lib/business/login-security";
-import { clearBusinessSession } from "@/lib/business/api";
+import { businessAuthRequest, type BusinessAuthPath } from "@/lib/business/auth-transport";
+import { clearBusinessSession, getBusinessAccessToken } from "@/lib/business/api";
 
 
 type BusinessContextResponse = {
@@ -33,14 +34,6 @@ type BusinessContextResponse = {
   };
 };
 
-async function readJson<T>(response: Response): Promise<T | null> {
-  try {
-    return (await response.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
 export default function BusinessLoginPage() {
   const router = useRouter();
 
@@ -57,6 +50,9 @@ export default function BusinessLoginPage() {
   const [enrollmentSecret, setEnrollmentSecret] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const inFlight = useRef(false);
+  const activeAttempt=useRef<AbortController|null>(null);
+  const flowToken=useRef<string|null>(null);
+  useEffect(()=>()=>{activeAttempt.current?.abort();activeAttempt.current=null;},[]);
 
   function restart() {
     setSecurityStep(null);
@@ -68,13 +64,11 @@ export default function BusinessLoginPage() {
     setError(null);
   }
 
-  async function openBusiness(accessToken: string) {
+  async function openBusiness(accessToken:string,signal:AbortSignal,assertCurrent:()=>void) {
     if (!API_URL) throw new Error("CRUUZ Business authentication is not configured.");
-    const response = await fetch(`${API_URL}/business-accounts/me`, {
-      headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store",
-    });
-    const data = await readJson<BusinessContextResponse>(response);
-    if (!response.ok || data?.success !== true || !data.data?.account || !data.data.membership) {
+    const {ok,data}=await businessAuthRequest<BusinessContextResponse>("/business-accounts/me",{headers:{Authorization:`Bearer ${accessToken}`}},signal);
+    assertCurrent();
+    if(!ok||data?.success!==true||!data.data?.account?.id||!data.data.membership?.id||data.data.membership.businessAccountId!==data.data.account.id||data.data.membership.status!=="ACTIVE"){
       throw new Error(data?.message || "No active Business membership was confirmed.");
     }
     const storage = rememberMe ? window.localStorage : window.sessionStorage;
@@ -99,24 +93,21 @@ export default function BusinessLoginPage() {
     if (!securityStep && (!email.trim() || !password)) return setError("Enter your business email and password.");
     inFlight.current = true;
     setSubmitting(true);
+    const attempt=new AbortController();activeAttempt.current=attempt;
     try {
+      if(!securityStep){clearBusinessSession();flowToken.current=getBusinessAccessToken();}
+      const assertCurrent=()=>{if(activeAttempt.current!==attempt||attempt.signal.aborted||getBusinessAccessToken()!==flowToken.current)throw new Error("Sign-in session changed. Start over.");};
+      const request=async <T,>(path:BusinessAuthPath,options:RequestInit)=>{assertCurrent();const response=await businessAuthRequest<T>(path,options,attempt.signal);assertCurrent();return response;};
       if (securityStep?.kind === "enrollment") {
         if (!enrollmentSecret) {
-          const response = await fetch(`${API_URL}/auth/mfa/totp/enroll`, {
-            method: "POST", cache: "no-store", headers: { Authorization: `Bearer ${securityStep.accessToken}` },
-          });
-          const data = await readJson<{success?:boolean;secret?:string;message?:string}>(response);
-          if (!response.ok || data?.success !== true || !data.secret) throw new Error(data?.message || "Authenticator setup could not be started.");
+          const {ok,data}=await request<{success?:boolean;secret?:string;message?:string}>("/auth/mfa/totp/enroll",{method:"POST",headers:{Authorization:`Bearer ${securityStep.accessToken}`}});
+          if (!ok || data?.success !== true || !data.secret) throw new Error(data?.message || "Authenticator setup could not be started.");
           setEnrollmentSecret(data.secret);
           return;
         }
         if (!/^\d{6}$/.test(code.trim())) throw new Error("Enter the six-digit authenticator code.");
-        const response = await fetch(`${API_URL}/auth/mfa/totp/confirm`, {
-          method: "POST", cache: "no-store", headers: {"Content-Type":"application/json", Authorization:`Bearer ${securityStep.accessToken}`},
-          body: JSON.stringify({token:code.trim()}),
-        });
-        const data = await readJson<{success?:boolean;recoveryCodes?:string[];message?:string}>(response);
-        if (!response.ok || data?.success !== true) throw new Error(data?.message || "Authenticator setup was not confirmed.");
+        const {ok,data}=await request<{success?:boolean;recoveryCodes?:string[];message?:string}>("/auth/mfa/totp/confirm",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${securityStep.accessToken}`},body:JSON.stringify({token:code.trim()})});
+        if (!ok || data?.success !== true) throw new Error(data?.message || "Authenticator setup was not confirmed.");
         setSecurityStep(null); setEnrollmentSecret(""); setCode("");
         setRecoveryCodes(Array.isArray(data.recoveryCodes) ? data.recoveryCodes : []);
         if (!data.recoveryCodes?.length) setError("Authenticator enabled. Sign in again to continue; contact support if recovery codes were not received.");
@@ -131,24 +122,19 @@ export default function BusinessLoginPage() {
       const body = afterMfa
         ? businessMfaProof(securityStep.challengeToken, code, useRecovery)
         : {identifier: email.trim().toLowerCase(), password};
-      if (!afterMfa) clearBusinessSession();
-      const response = await fetch(`${API_URL}${afterMfa ? "/auth/mfa/verify-login" : "/auth/login"}`, {
-        method:"POST", cache:"no-store", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body),
-      });
-      const data = await readJson<BusinessLoginResponse>(response);
-      if (!response.ok) throw new Error(data?.message || "Sign-in was not confirmed.");
+      const {ok,data}=await request<BusinessLoginResponse>(afterMfa?"/auth/mfa/verify-login":"/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      if (!ok) throw new Error(data?.message || "Sign-in was not confirmed.");
       const step = classifyBusinessLogin(data, Date.now(), afterMfa);
       if (step.kind === "blocked") throw new Error(step.message);
       if (step.kind === "challenge" || step.kind === "enrollment") {
         setPassword(""); setCode(""); setSecurityStep(step);
         return;
       }
-      await openBusiness(step.accessToken);
+      await openBusiness(step.accessToken,attempt.signal,assertCurrent);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "CRUUZ Business could not complete sign-in.");
+      if(activeAttempt.current===attempt&&!attempt.signal.aborted)setError(failure instanceof Error ? failure.message : "CRUUZ Business could not complete sign-in.");
     } finally {
-      inFlight.current = false;
-      setSubmitting(false);
+      if(activeAttempt.current===attempt){activeAttempt.current=null;inFlight.current=false;setSubmitting(false);}
     }
   }
 
