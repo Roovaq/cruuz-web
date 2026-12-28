@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Run from any directory using installed dependencies; no install, deployment or provider credentials.
 const {spawnSync}=require('node:child_process');
-const {existsSync,readdirSync}=require('node:fs');
+const {existsSync,readdirSync,statSync}=require('node:fs');
 const {resolve,join,dirname}=require('node:path');
 const ROOT=resolve(__dirname,'..');
 function environment(env=process.env){
@@ -23,6 +23,13 @@ function plan(root=ROOT,exists=existsSync,read=readdirSync){
   {name:'Website build',...npm(['run','build'])},
  ];
 }
+// A failed npm extraction leaves a partial node_modules tree. Diagnose before
+// launching expensive checks; do not install, delete or silently skip them.
+function dependencyPreflight(root=ROOT,file=path=>{try{return statSync(path).isFile();}catch{return false;}}){
+ const required=['package-lock.json','node_modules/typescript/lib/typescript.js','node_modules/typescript/bin/tsc','node_modules/eslint/bin/eslint.js','node_modules/next/dist/bin/next'];
+ const missing=required.filter(path=>!file(join(root,path)));
+ if(missing.length)throw Error('Website dependencies incomplete: '+missing.join(', ')+'. Check physical disk capacity and filesystem; run a successful npm ci in a clean NTFS checkout before retrying. No release checks were passed.');
+}
 function run(checks,{root=ROOT,spawn=spawnSync,env=process.env,log=console.log}={}){
  const results=checks.map(check=>{
   log('\n=== '+check.name+' ===');
@@ -34,7 +41,7 @@ function run(checks,{root=ROOT,spawn=spawnSync,env=process.env,log=console.log}=
  return results.length===4&&results.every(r=>r.passed);
 }
 if(require.main===module){
- try{if(!run(plan()))process.exitCode=1;else console.log('Local website regression/build passed; authenticated browser, provider and hosted acceptance remain separate.');}
+ try{const checks=plan();dependencyPreflight();if(!run(checks))process.exitCode=1;else console.log('Local website regression/build passed; authenticated browser, provider and hosted acceptance remain separate.');}
  catch(error){console.error(error.message);process.exitCode=1;}
 }
-module.exports={environment,plan,run};
+module.exports={environment,plan,run,dependencyPreflight};

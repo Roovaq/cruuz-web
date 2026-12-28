@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {environment,plan,run}=require('../scripts/release-gate.cjs');
+const {environment,plan,run,dependencyPreflight}=require('../scripts/release-gate.cjs');
 const entry=(name,file=true)=>({name,isFile:()=>file});
 const exists=p=>p.endsWith('package.json');
 test('website gate strips production, payment and runtime settings',()=>{
@@ -18,4 +18,11 @@ test('failure, signal and missing process do not become a pass, and shell is dis
  assert.equal(run(checks,{root:'/tmp/web',env:{DATABASE_URL:'secret'},log:()=>{},spawn(_command,_args,opts){assert.equal(opts.cwd,'/tmp/web');assert.equal(opts.shell,false);assert.equal(opts.env.DATABASE_URL,undefined);return outcomes.shift();}}),false);
  assert.equal(run(checks,{log:()=>{},spawn:()=>({status:0})}),true);
  assert.equal(run([],{log:()=>{}}),false);
+});
+
+test('partial npm extraction stops before release checks and identifies missing dependencies',()=>{
+ assert.doesNotThrow(()=>dependencyPreflight('/tmp/web',()=>true));
+ assert.throws(()=>dependencyPreflight('/tmp/web',p=>!p.includes('typescript')), /dependencies incomplete:.*typescript.*No release checks were passed/);
+ assert.throws(()=>dependencyPreflight('/tmp/web',p=>!p.includes('eslint')&&!p.includes('next')), /eslint.*next/);
+ assert.throws(()=>dependencyPreflight('/tmp/web',p=>!p.endsWith('package-lock.json')), /package-lock.json/);
 });
