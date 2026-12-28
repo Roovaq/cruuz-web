@@ -45,7 +45,16 @@ export function CompanyTravelWorkspace({context,costCentres,members}:{context:Bu
  const actionInFlight=useRef(false);
  const bookingKey=recoveryKey(context.account.id,context.membership.userId,'booking');
  const [pendingBookings,setPendingBookings]=useState<PendingRequest<Record<string,unknown>>[]>([]);
- useEffect(()=>{try{setPendingBookings(readPending(window.sessionStorage,bookingKey));}catch(e){setError(e instanceof Error?e.message:'Pending requests unavailable.');}},[bookingKey]);
+ const [bookingRecovery,setBookingRecovery]=useState<{key:string;error:string}|null>(null);
+ const bookingReady=bookingRecovery?.key===bookingKey&&!bookingRecovery.error;
+ useEffect(()=>{
+   // Read browser storage after mount; no request may start until this scope is restored.
+   const timer=window.setTimeout(()=>{
+     try{setPendingBookings(readPending(window.sessionStorage,bookingKey));setBookingRecovery({key:bookingKey,error:''});}
+     catch(e){setPendingBookings([]);setBookingRecovery({key:bookingKey,error:e instanceof Error?e.message:'Pending requests unavailable.'});}
+   },0);
+   return()=>window.clearTimeout(timer);
+ },[bookingKey]);
  const reload=useCallback(async()=>{try{setRows(await businessRequest<TravelRow[]>('/business-accounts/travel'));setError('');}catch(e){setRows([]);setError(e instanceof Error?e.message:'Company travel unavailable.');}},[]);
  useEffect(()=>{const initial=setTimeout(()=>{void reload();},0);const timer=setInterval(()=>{if(document.visibilityState==='visible')void reload();},15000);return()=>{clearTimeout(initial);clearInterval(timer);};},[reload]);
  useEffect(()=>{if(!API)return;let active=true;fetch(`${API}/pricing/hourly`).then(r=>r.json()).then(data=>{if(active){setPolicy(data.policy);if(data.policy?.vehicles?.length&&!data.policy.vehicles.some((v:{vehicle:string})=>v.vehicle==='GO'))setVehicle(data.policy.vehicles[0].vehicle);}}).catch(()=>{});return()=>{active=false;};},[]);
@@ -53,7 +62,7 @@ export function CompanyTravelWorkspace({context,costCentres,members}:{context:Bu
  const approve=(row:TravelRow)=>['OWNER','ADMIN'].includes(context.membership.role)||(context.membership.role==='MANAGER'&&!!context.membership.departmentId&&context.membership.departmentId===row.department_id);
  async function act(path:string,body:unknown){if(actionInFlight.current)return;actionInFlight.current=true;setBusy(true);try{await businessRequest(path,{method:'POST',body:JSON.stringify(body)});await reload();}catch(e){setError(e instanceof Error?e.message:'Company request failed.');}finally{actionInFlight.current=false;setBusy(false);}}
  async function submitBooking(body:Record<string,unknown>){
-   if(actionInFlight.current)return;
+   if(actionInFlight.current||!bookingReady)return;
    actionInFlight.current=true;setBusy(true);setError('');
    try{
      const pending=rememberPending(window.sessionStorage,bookingKey,JSON.parse(JSON.stringify(body)) as Record<string,unknown>,()=>window.crypto.randomUUID());
@@ -67,14 +76,15 @@ export function CompanyTravelWorkspace({context,costCentres,members}:{context:Bu
  }
  function submit(e:React.FormEvent){e.preventDefault();if(actionInFlight.current)return;if(!pickup||(service!=='HOURLY'&&!dropoff)){setError('Select the required locations from search results.');return;}void submitBooking({pickupAddress:`${pickup.title}, ${pickup.subtitle}`,pickupLat:pickup.latitude,pickupLng:pickup.longitude,dropoffAddress:dropoff?`${dropoff.title}, ${dropoff.subtitle}`:'',dropoffLat:dropoff?.latitude,dropoffLng:dropoff?.longitude,rideTypeId:service,hourlyHours:service==='HOURLY'?Number(hours):undefined,hourlyVehicle:service==='HOURLY'?vehicle:undefined,costCentreId:centre,riderId:rider,fundingMode:mode});}
  return <section className="space-y-6"><header><h2 className="text-2xl font-black">Company travel</h2><p className="mt-2 text-sm text-slate-400">Request a quote, get company approval, then request a driver. Approval reserves the cost centre budget and company funding. Quotes and approvals expire after 15 minutes.</p></header>{error&&<p role="alert" className="rounded-xl bg-amber-500/10 p-4 text-amber-200">{error}</p>}
- {pendingBookings.length>0&&<div className="space-y-2 rounded-xl border border-amber-400/30 p-4"><p>Unconfirmed requests in this tab. Retry with the original details to avoid duplicate bookings.</p>{pendingBookings.map(p=><button type="button" key={p.requestId} disabled={busy} className={button} onClick={()=>void submitBooking(p.body)}>Retry {String(p.body.pickupAddress)} → {String(p.body.dropoffAddress||'Flexible destination')}</button>)}</div>}
+ {!bookingReady&&<p role="status" className="text-amber-200">{bookingRecovery?.key===bookingKey?bookingRecovery.error:'Checking pending booking requests…'}</p>}
+ {bookingReady&&pendingBookings.length>0&&<div className="space-y-2 rounded-xl border border-amber-400/30 p-4"><p>Unconfirmed requests in this tab. Retry with the original details to avoid duplicate bookings.</p>{pendingBookings.map(p=><button type="button" key={p.requestId} disabled={busy||!bookingReady} className={button} onClick={()=>void submitBooking(p.body)}>Retry {String(p.body.pickupAddress)} → {String(p.body.dropoffAddress||'Flexible destination')}</button>)}</div>}
  <form onSubmit={submit} className="grid gap-4 rounded-3xl border border-white/10 p-5 sm:grid-cols-2"><PlacePicker label="Pickup" onSelect={setPickup}/><PlacePicker label={service==='HOURLY'?'Destination (optional)':'Destination'} onSelect={setDropoff}/>
  <label>Service<select className={field} value={service} onChange={e=>setService(e.target.value)}>{['GO','COMFORT','XL','EXEC','AIRPORT','ACCESS','HOURLY'].map(t=><option key={t} disabled={t==='HOURLY'&&!policy?.enabled}>{t}</option>)}</select></label>
  <label>Cost centre<select required className={field} value={centre} onChange={e=>setCentre(e.target.value)}><option value="">Choose an assigned cost centre</option>{costCentres.filter(c=>c.status==='ACTIVE').map(c=><option key={c.id} value={c.id}>{c.name} · {c.code}</option>)}</select></label>
  <label>Rider<select className={field} value={rider} onChange={e=>setRider(e.target.value)}><option value={context.membership.userId}>Myself</option>{canBookOthers&&members.filter(m=>m.status==='ACTIVE'&&m.userId!==context.membership.userId).map(m=><option key={m.id} value={m.userId}>{m.jobTitle||m.userId}</option>)}</select></label>
  <label>Payment<select className={field} value={mode} onChange={e=>setMode(e.target.value)}><option value="PREPAID">Company prepaid wallet</option><option value="INVOICE">Invoicing approved by CRUUZ</option></select></label>
  {service==='HOURLY'&&<><label>Hours<input required type="number" min="1" max="12" step="1" className={field} value={hours} onChange={e=>setHours(e.target.value)}/></label><label>Vehicle<select className={field} value={vehicle} onChange={e=>setVehicle(e.target.value)}>{(policy?.vehicles||[]).map((v:HourlyVehicle)=><option key={v.vehicle} value={v.vehicle}>{v.vehicle}</option>)}</select></label><p className="text-sm text-slate-400 sm:col-span-2">{policy?.vehicles?.find((v:HourlyVehicle)=>v.vehicle===vehicle)?.terms} Waiting at stops counts toward time. Company extensions require support approval.</p></>}
- <button disabled={busy||(service==='HOURLY'&&!policy?.enabled)} className={button}>Request quote and approval</button></form>
+ <button disabled={busy||!bookingReady||(service==='HOURLY'&&!policy?.enabled)} className={button}>Request quote and approval</button></form>
  <div className="flex justify-between"><h3 className="font-bold">Requests and journeys</h3><button className="text-sky-300" disabled={busy} onClick={()=>void reload()}>Refresh</button></div>
  {!rows.length&&<p className="text-slate-400">No company travel requests in your access scope.</p>}{rows.map(row=><article key={row.id} className="space-y-3 rounded-2xl border border-white/10 p-5"><div className="flex flex-wrap justify-between gap-3"><strong>{row.request.pickupAddress} → {row.request.dropoffAddress||'Flexible Hourly destination'}</strong><span>GHS {Number(row.fare).toFixed(2)}</span></div><p className="text-sm text-slate-400">{row.status} · {row.funding_mode} · {row.request.rideTypeId}{row.request.hourlyHours?` · ${row.request.hourlyHours} hours`:''}{row.trip_status?` · Trip ${row.trip_status}`:''}</p>{row.reject_reason&&<p className="text-amber-200">{row.reject_reason}</p>}{row.trip_id&&<p className="text-xs text-slate-400">Trip {row.trip_id}. The rider can follow it in the app.</p>}{row.rider_pin&&<p>Pickup PIN: {row.rider_pin} — share only with your driver at pickup.</p>}
  <div className="flex flex-wrap gap-3">{row.status==='PENDING'&&approve(row)&&<><button className={button} disabled={busy} onClick={()=>void act(`/business-accounts/travel/${row.id}/decision`,{action:'APPROVE'})}>Approve GHS {Number(row.fare).toFixed(2)}</button><button className="text-amber-300" disabled={busy} onClick={()=>{const reason=window.prompt('Rejection reason');if(reason)void act(`/business-accounts/travel/${row.id}/decision`,{action:'REJECT',reason});}}>Reject</button></>}
@@ -87,7 +97,19 @@ export function CompanyBillingWorkspace({context}:{context:BusinessContext}){
  const repayment=useRef<{amount:number;requestId:string}|null>(null);
  const repayKey=recoveryKey(context.account.id,context.membership.userId,'repay');
  const [paymentNotice,setPaymentNotice]=useState(''),[fundingReference,setFundingReference]=useState(()=>typeof window==='undefined'?'':new URLSearchParams(window.location.search).get('reference')||new URLSearchParams(window.location.search).get('trxref')||'');
- useEffect(()=>{try{const pending=readPending<{amount:number}>(window.sessionStorage,repayKey)[0];repayment.current=pending?{amount:pending.body.amount,requestId:pending.requestId}:null;if(pending){setAmount(String(pending.body.amount));setPaymentNotice('An invoice repayment is unconfirmed. Retry this amount to reconcile it.');}}catch(e){setPaymentNotice(e instanceof Error?e.message:'Pending payment recovery unavailable.');}},[repayKey]);
+ const [repayRecovery,setRepayRecovery]=useState<{key:string;error:string}|null>(null);
+ const repaymentReady=repayRecovery?.key===repayKey&&!repayRecovery.error;
+ useEffect(()=>{
+   const timer=window.setTimeout(()=>{
+     try{
+       const pending=readPending<{amount:number}>(window.sessionStorage,repayKey)[0];
+       repayment.current=pending?{amount:pending.body.amount,requestId:pending.requestId}:null;
+       if(pending){setAmount(String(pending.body.amount));setPaymentNotice('An invoice repayment is unconfirmed. Retry this amount to reconcile it.');}
+       setRepayRecovery({key:repayKey,error:''});
+     }catch(e){repayment.current=null;setRepayRecovery({key:repayKey,error:e instanceof Error?e.message:'Pending payment recovery unavailable.'});}
+   },0);
+   return()=>window.clearTimeout(timer);
+ },[repayKey]);
  const reload=useCallback(async()=>{try{setData(await businessRequest<BillingData>('/business-accounts/billing'));setError('');}catch(e){setData(null);setError(e instanceof Error?e.message:'Billing unavailable.');}},[]);
  useEffect(()=>{const initial=setTimeout(()=>{void reload();},0);const timer=setInterval(()=>{if(document.visibilityState==='visible')void reload();},15000);return()=>{clearTimeout(initial);clearInterval(timer);};},[reload]);
  async function verifyFunding(reference:string){
@@ -108,7 +130,7 @@ export function CompanyBillingWorkspace({context}:{context:BusinessContext}){
  const canFund=['OWNER','ADMIN','FINANCE'].includes(context.membership.role)&&(['OWNER','ADMIN'].includes(context.membership.role)||context.membership.canViewBilling);
  async function pay(kind:'funding'|'repay'){
    const value=validCompanyAmount(amount);
-   if(paymentInFlight.current||fundingReference||value===null)return;
+   if(paymentInFlight.current||!repaymentReady||fundingReference||value===null)return;
    try{const pending=readPending<{amount:number}>(window.sessionStorage,repayKey)[0];repayment.current=pending?{amount:pending.body.amount,requestId:pending.requestId}:null;
    if(repayment.current&&(kind!=='repay'||repayment.current.amount!==value)){setPaymentNotice('A previous repayment is unconfirmed. Retry that same amount to reconcile it first.');return;}
    if(kind==='repay'&&!repayment.current){const pending=rememberPending(window.sessionStorage,repayKey,{amount:value},()=>window.crypto.randomUUID());repayment.current={amount:value,requestId:pending.requestId};}
@@ -126,7 +148,8 @@ export function CompanyBillingWorkspace({context}:{context:BusinessContext}){
  const exportReady=statement?.excludedInvalidEntries===0&&data?.reconciliation?.balanced===true;
  function download(){if(!statement||!exportReady)return;const cell=companyStatementCell;const rows=[['Company','Month','Trip','Cost centre','Payment','Fare GHS','Charged at'],...statement.lines.map((line:BillingStatement["lines"][number])=>[statement.company,statement.month,line.trip_id,line.cost_centre_id,line.funding_mode,Number(line.fare).toFixed(2),line.charged_at])];const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`CRUUZ-company-travel-${statement.month}.csv`;a.click();URL.revokeObjectURL(url);}
  return <section className="space-y-5"><h2 className="text-2xl font-black">Company billing</h2>{paymentNotice&&<p role="status" className="text-sky-200">{paymentNotice}</p>}{fundingReference&&<div className="rounded-xl border border-amber-400/30 p-4"><p>Verify the existing company funding reference before starting another payment.</p><button disabled={busy} className={button} onClick={()=>void verifyFunding(fundingReference)}>Verify funding status</button></div>}{error&&<p role="alert" className="text-amber-200">{error}</p>}{data&&<><div className="grid gap-4 sm:grid-cols-3">{[['Prepaid available',Number(data.balance.prepaid)-Number(data.balance.prepaid_reserved)],['Invoice outstanding',Number(data.balance.credit_used)],['Approved credit available',Math.max(0,Number(data.balance.credit_limit)-Number(data.balance.credit_used)-Number(data.balance.credit_reserved))]].map(([title,value])=><div className="rounded-2xl border border-white/10 p-5" key={String(title)}><p className="text-sm text-slate-400">{title}</p><strong className="text-xl">GHS {Number(value).toFixed(2)}</strong></div>)}</div><p className="text-sm text-slate-400">Prepaid reserved: GHS {Number(data.balance.prepaid_reserved).toFixed(2)} · Invoice reserved: GHS {Number(data.balance.credit_reserved).toFixed(2)}. Only CRUUZ Finance can approve credit.</p></>}
- {canFund&&<div className="flex flex-wrap items-end gap-3"><label>Amount GHS<input type="number" min="0.01" step="0.01" className={field} value={amount} onChange={e=>setAmount(e.target.value)}/></label><button disabled={busy||!!fundingReference||validCompanyAmount(amount)===null} className={button} onClick={()=>void pay('funding')}>Add company funds with Paystack</button><button disabled={busy||!!fundingReference||validCompanyAmount(amount)===null} className="rounded-xl border border-white/15 p-3" onClick={()=>void pay('repay')}>Pay invoices from company wallet</button></div>}
+ {canFund&&!repaymentReady&&<p role="status" className="text-amber-200">{repayRecovery?.key===repayKey?repayRecovery.error:'Checking pending repayment requests…'}</p>}
+ {canFund&&<div className="flex flex-wrap items-end gap-3"><label>Amount GHS<input type="number" min="0.01" step="0.01" className={field} value={amount} onChange={e=>setAmount(e.target.value)}/></label><button disabled={busy||!repaymentReady||!!fundingReference||validCompanyAmount(amount)===null} className={button} onClick={()=>void pay('funding')}>Add company funds with Paystack</button><button disabled={busy||!repaymentReady||!!fundingReference||validCompanyAmount(amount)===null} className="rounded-xl border border-white/15 p-3" onClick={()=>void pay('repay')}>Pay invoices from company wallet</button></div>}
  {data&&<section aria-label="Company financial reconciliation" className="rounded-2xl border border-white/10 p-5 space-y-3">
  <h3 className="font-bold">Company subledger reconciliation</h3><p className="text-sm text-slate-400">This checks company balances against recorded movements and reservations. It does not certify external bank, payment-provider or general-ledger settlement.</p>
  {data.reconciliation?<>

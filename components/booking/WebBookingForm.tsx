@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   FormEvent,
   ReactNode,
@@ -383,6 +384,7 @@ const rideTypes: Array<{
 ];
 
 export default function WebBookingForm() {
+  const router = useRouter();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<GoogleMapInstance | null>(null);
   const [mapError, setMapError] = useState<string | null>(
@@ -2227,7 +2229,7 @@ const [
                   type="button"
                   key={item.id}
                   onClick={() =>
-                    item.id==="BUSINESS"?window.location.assign("/business/dashboard"):setRideType(item.id)
+                    item.id==="BUSINESS"?router.push("/business/dashboard"):setRideType(item.id)
                   }
                   className={[
                     "rounded-2xl border p-4 text-left transition",
@@ -2593,8 +2595,6 @@ const [
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             {PAYMENT_METHODS.map((method) => {
-              const prepaid =
-                PREPAID_PAYMENT_METHODS.includes(method.id);
               const active = paymentMethod === method.id;
 
               return (

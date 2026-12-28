@@ -287,9 +287,9 @@ export function BusinessDashboardWorkspace() {
         </aside>
 
         <section className="min-w-0">
-          {section==='travel'&&operational&&<CompanyTravelWorkspace context={workspace.context} costCentres={workspace.costCentres} members={workspace.members}/>}
-          {section==='billing'&&operational&&<CompanyBillingWorkspace context={workspace.context}/>}
-          {section==='policies'&&operational&&<CompanyPoliciesWorkspace context={workspace.context} costCentres={workspace.costCentres} departments={workspace.departments}/>}
+          {section==='travel'&&operational&&<CompanyTravelWorkspace key={JSON.stringify([workspace.context.account.id,workspace.context.membership.userId])} context={workspace.context} costCentres={workspace.costCentres} members={workspace.members}/>}
+          {section==='billing'&&operational&&<CompanyBillingWorkspace key={JSON.stringify([workspace.context.account.id,workspace.context.membership.userId])} context={workspace.context}/>}
+          {section==='policies'&&operational&&<CompanyPoliciesWorkspace key={JSON.stringify([workspace.context.account.id,workspace.context.membership.userId])} context={workspace.context} costCentres={workspace.costCentres} departments={workspace.departments}/>}
 
           {section === "overview" && (
             <Overview
