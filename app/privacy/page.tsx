@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | CRUUZ",
@@ -206,12 +207,15 @@ const sections = [
   {
     title: "9. Data Retention",
     body: (
+      <>
       <p>
         We retain personal information for as long as reasonably necessary to
         provide our services, maintain transaction and business records, resolve
         disputes, prevent fraud, satisfy regulatory or legal obligations, and
         enforce our agreements.
       </p>
+      <p>Account deletion requests cover associated personal information, including profile and authentication data, subject to necessary and lawful retention of transaction, tax, safety, fraud prevention and dispute records. Retention depends on the applicable obligation and purpose. Data held by service providers must also be addressed where applicable; independent providers may have separate legal obligations.</p>
+      </>
     ),
   },
   {
@@ -234,6 +238,7 @@ const sections = [
           </a>
           .
         </p>
+      <p>For account and associated data deletion, visit <Link href="/data-deletion" className="font-semibold text-cyan-300 underline">Account and Data Deletion</Link>. Identity verification may be required to prevent unauthorised deletion. Never share passwords or OTPs with support personnel.</p>
       </>
     ),
   },
