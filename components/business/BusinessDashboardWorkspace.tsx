@@ -288,7 +288,7 @@ export function BusinessDashboardWorkspace() {
 
         <section className="min-w-0">
           {section==='travel'&&operational&&<CompanyTravelWorkspace context={workspace.context} costCentres={workspace.costCentres} members={workspace.members}/>}
-          {section==='billing'&&operational&&<CompanyBillingWorkspace context={workspace.context}/>}
+          {section==='billing'&&operational&&(['OWNER','ADMIN'].includes(membership.role)||membership.canViewBilling)&&<CompanyBillingWorkspace key={`${account.id}:${membership.id}`} context={workspace.context}/>}
           {section==='policies'&&operational&&<CompanyPoliciesWorkspace context={workspace.context} costCentres={workspace.costCentres} departments={workspace.departments}/>}
 
           {section === "overview" && (

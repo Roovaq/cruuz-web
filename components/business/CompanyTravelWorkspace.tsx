@@ -1,10 +1,10 @@
 "use client";
 import { useCallback,useEffect,useRef,useState } from 'react';
-import { businessRequest } from '@/lib/business/api';
+import { businessRequest, getBusinessAccessToken } from '@/lib/business/api';
 import type { BusinessContext,BusinessCostCentre,BusinessMember,BusinessDepartment } from '@/lib/business/types';
 import { BUSINESS_API_ORIGIN as API } from '@/lib/business/origin';
 import { searchCompanyPlaces, type CompanyPlace } from '@/lib/business/places';
-import { validCompanyAmount, companyCheckoutUrl, companyFundingStatus, companyStatementCell } from '@/lib/business/billing-safety';
+import { validCompanyAmount, companyCheckoutUrl, companyFundingStatus, companyStatementCell, repaymentStorageKey, readPendingRepayment, prepareRepayment, confirmedRepayment, clearConfirmedRepayment, withRepaymentLock, type PendingRepayment } from '@/lib/business/billing-safety';
 const field='w-full rounded-xl border border-white/15 bg-slate-900 p-3 text-white',button='rounded-xl bg-sky-500 px-4 py-3 font-bold text-slate-950 disabled:opacity-40';
 type Place=CompanyPlace;
 type HourlyVehicle = {vehicle:string;terms?:string};
@@ -64,15 +64,31 @@ export function CompanyTravelWorkspace({context,costCentres,members}:{context:Bu
 export function CompanyBillingWorkspace({context}:{context:BusinessContext}){
  const[data,setData]=useState<BillingData|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[amount,setAmount]=useState(''),[month,setMonth]=useState(()=>new Date().toISOString().slice(0,7)),[statement,setStatement]=useState<BillingStatement|null>(null);
  const paymentInFlight=useRef(false), statementGeneration=useRef(0);
- const repayment=useRef<{amount:number;requestId:string}|null>(null);
+ const [pending,setPending]=useState<PendingRepayment|null>(null),[recoveryReady,setRecoveryReady]=useState(false);
+ const companyId=context.account.id;
+ const recoveryKey=API?repaymentStorageKey(API,companyId,context.membership.id):'';
+ const canFund=['OWNER','ADMIN','FINANCE'].includes(context.membership.role)&&(['OWNER','ADMIN'].includes(context.membership.role)||context.membership.canViewBilling);
  const [paymentNotice,setPaymentNotice]=useState(''),[fundingReference,setFundingReference]=useState(()=>typeof window==='undefined'?'':new URLSearchParams(window.location.search).get('reference')||new URLSearchParams(window.location.search).get('trxref')||'');
  const reload=useCallback(async()=>{try{setData(await businessRequest<BillingData>('/business-accounts/billing'));setError('');}catch(e){setData(null);setError(e instanceof Error?e.message:'Billing unavailable.');}},[]);
  useEffect(()=>{const initial=setTimeout(()=>{void reload();},0);const timer=setInterval(()=>{if(document.visibilityState==='visible')void reload();},15000);return()=>{clearTimeout(initial);clearInterval(timer);};},[reload]);
+ const refreshRecovery=useCallback(()=>{
+   try {
+     if(!recoveryKey||!navigator.locks||!window.crypto?.randomUUID||!window.crypto?.subtle)throw new Error('Secure repayment recovery is unavailable in this browser. Use a supported secure browser.');
+     setPending(readPendingRepayment(window.localStorage,recoveryKey));setRecoveryReady(true);
+   }catch(error){setRecoveryReady(false);setPaymentNotice(error instanceof Error?error.message:'Cannot access repayment recovery. Contact CRUUZ Finance.');}
+ },[recoveryKey]);
+ useEffect(()=>{
+   if(!canFund)return;
+   const initial=setTimeout(refreshRecovery,0);
+   const sync=(event:StorageEvent)=>{if(event.key===recoveryKey||event.key===null){setAmount('');refreshRecovery();void reload();}};
+   window.addEventListener('storage',sync);
+   return()=>{clearTimeout(initial);window.removeEventListener('storage',sync);};
+ },[canFund,recoveryKey,refreshRecovery,reload]);
  async function verifyFunding(reference:string){
-   if(paymentInFlight.current||!reference)return;
+   if(!canFund||paymentInFlight.current||!reference)return;
    paymentInFlight.current=true;setBusy(true);
    try {
-     const result=await businessRequest<unknown>('/business-accounts/funding/verify',{method:'POST',body:JSON.stringify({reference})});
+     const result=await businessRequest<unknown>('/business-accounts/funding/verify',{method:'POST',body:JSON.stringify({reference,businessAccountId:companyId})});
      const status=companyFundingStatus(result,reference);
      setPaymentNotice(status==='SUCCESS'?'Company funding verified. Refreshing the ledger.':status==='FAILED'?'Funding failed or was cancelled. No success was recorded.':'Funding is still pending. Verify again before starting another payment.');
      if(status!=='PENDING'){
@@ -83,23 +99,37 @@ export function CompanyBillingWorkspace({context}:{context:BusinessContext}){
    }catch(error){setPaymentNotice(error instanceof Error?error.message:'Payment verification unavailable.');}
    finally{paymentInFlight.current=false;setBusy(false);}
  }
- const canFund=['OWNER','ADMIN','FINANCE'].includes(context.membership.role)&&(['OWNER','ADMIN'].includes(context.membership.role)||context.membership.canViewBilling);
  async function pay(kind:'funding'|'repay'){
-   const value=validCompanyAmount(amount);
-   if(paymentInFlight.current||fundingReference||value===null)return;
-   if(repayment.current&&(kind!=='repay'||repayment.current.amount!==value)){setPaymentNotice('A previous repayment is unconfirmed. Retry that same amount to reconcile it first.');return;}
-   if(kind==='repay'&&!repayment.current)repayment.current={amount:value,requestId:window.crypto.randomUUID()};
+   const value=pending&&kind==='repay'?pending.amount:validCompanyAmount(amount);
+   if(!canFund||!recoveryReady||paymentInFlight.current||fundingReference||value===null||!recoveryKey)return;
    paymentInFlight.current=true;setBusy(true);setError('');setPaymentNotice('');
    try{
-     const result=await businessRequest<{authorizationUrl:string}>(kind==='funding'?'/business-accounts/funding':'/business-accounts/billing/repay',{method:'POST',body:JSON.stringify({amount:value,...(kind==='repay'?{requestId:repayment.current?.requestId}:{})})});
-     if(kind==='funding')window.location.assign(companyCheckoutUrl(result.authorizationUrl));else{repayment.current=null;setAmount('');setPaymentNotice('Invoice repayment recorded. Review the refreshed company ledger.');await reload();}
-   }catch(error){setPaymentNotice(error instanceof Error?error.message:'Company payment result is unconfirmed. Review the ledger before retrying.');}
+     const token=getBusinessAccessToken();
+     if(!token)throw new Error('Sign in again before making a payment.');
+     await withRepaymentLock(navigator.locks,recoveryKey,async()=>{
+       if(getBusinessAccessToken()!==token)throw new Error('Your company session changed. Sign in again before making a payment.');
+       const storage=window.localStorage;
+       if(kind==='funding'){
+         if(readPendingRepayment(storage,recoveryKey))throw new Error('Reconcile the previous repayment before adding funds.');
+         const result=await businessRequest<{authorizationUrl:string}>('/business-accounts/funding',{method:'POST',body:JSON.stringify({amount:value,businessAccountId:companyId})});
+         window.location.assign(companyCheckoutUrl(result.authorizationUrl));
+       }else{
+         const request=prepareRepayment(storage,recoveryKey,value,pending?.requestId??null,()=>window.crypto.randomUUID());
+         setPending(request);
+         const result=await businessRequest<unknown>('/business-accounts/billing/repay',{method:'POST',body:JSON.stringify({...request,businessAccountId:companyId})});
+         await confirmedRepayment(result,companyId,request);
+         clearConfirmedRepayment(storage,recoveryKey,request);
+         setPending(null);setAmount('');setPaymentNotice('Invoice repayment recorded. Review the refreshed company ledger.');await reload();
+       }
+     });
+   }catch(error){setPaymentNotice(error instanceof Error?error.message:'Company payment result is unconfirmed. Retry only the stored repayment.');refreshRecovery();}
    finally{paymentInFlight.current=false;setBusy(false);}
  }
  async function loadStatement(){const requestedMonth=month,generation=++statementGeneration.current;setStatement(null);try{const result=await businessRequest<BillingStatement>(`/business-accounts/billing/statement?month=${encodeURIComponent(requestedMonth)}`);if(generation===statementGeneration.current&&result.month===requestedMonth)setStatement(result);}catch(e){if(generation===statementGeneration.current)setError(e instanceof Error?e.message:'Statement unavailable.');}}
  function download(){if(!statement)return;const cell=companyStatementCell;const rows=[['Company','Month','Trip','Cost centre','Payment','Fare GHS','Charged at'],...statement.lines.map((line:BillingStatement["lines"][number])=>[statement.company,statement.month,line.trip_id,line.cost_centre_id,line.funding_mode,Number(line.fare).toFixed(2),line.charged_at])];const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`CRUUZ-company-travel-${statement.month}.csv`;a.click();URL.revokeObjectURL(url);}
- return <section className="space-y-5"><h2 className="text-2xl font-black">Company billing</h2>{paymentNotice&&<p role="status" className="text-sky-200">{paymentNotice}</p>}{fundingReference&&<div className="rounded-xl border border-amber-400/30 p-4"><p>Verify the existing company funding reference before starting another payment.</p><button disabled={busy} className={button} onClick={()=>void verifyFunding(fundingReference)}>Verify funding status</button></div>}{error&&<p role="alert" className="text-amber-200">{error}</p>}{data&&<><div className="grid gap-4 sm:grid-cols-3">{[['Prepaid available',Number(data.balance.prepaid)-Number(data.balance.prepaid_reserved)],['Invoice outstanding',Number(data.balance.credit_used)],['Approved credit available',Math.max(0,Number(data.balance.credit_limit)-Number(data.balance.credit_used)-Number(data.balance.credit_reserved))]].map(([title,value])=><div className="rounded-2xl border border-white/10 p-5" key={String(title)}><p className="text-sm text-slate-400">{title}</p><strong className="text-xl">GHS {Number(value).toFixed(2)}</strong></div>)}</div><p className="text-sm text-slate-400">Prepaid reserved: GHS {Number(data.balance.prepaid_reserved).toFixed(2)} · Invoice reserved: GHS {Number(data.balance.credit_reserved).toFixed(2)}. Only CRUUZ Finance can approve credit.</p></>}
- {canFund&&<div className="flex flex-wrap items-end gap-3"><label>Amount GHS<input type="number" min="0.01" step="0.01" className={field} value={amount} onChange={e=>setAmount(e.target.value)}/></label><button disabled={busy||!!fundingReference||validCompanyAmount(amount)===null} className={button} onClick={()=>void pay('funding')}>Add company funds with Paystack</button><button disabled={busy||!!fundingReference||validCompanyAmount(amount)===null} className="rounded-xl border border-white/15 p-3" onClick={()=>void pay('repay')}>Pay invoices from company wallet</button></div>}
+ return <section className="space-y-5"><h2 className="text-2xl font-black">Company billing</h2>{paymentNotice&&<p role="status" className="text-sky-200">{paymentNotice}</p>}{canFund&&fundingReference&&<div className="rounded-xl border border-amber-400/30 p-4"><p>Verify the existing company funding reference before starting another payment.</p><button disabled={busy} className={button} onClick={()=>void verifyFunding(fundingReference)}>Verify funding status</button></div>}{error&&<p role="alert" className="text-amber-200">{error}</p>}{data&&<><div className="grid gap-4 sm:grid-cols-3">{[['Prepaid available',Number(data.balance.prepaid)-Number(data.balance.prepaid_reserved)],['Invoice outstanding',Number(data.balance.credit_used)],['Approved credit available',Math.max(0,Number(data.balance.credit_limit)-Number(data.balance.credit_used)-Number(data.balance.credit_reserved))]].map(([title,value])=><div className="rounded-2xl border border-white/10 p-5" key={String(title)}><p className="text-sm text-slate-400">{title}</p><strong className="text-xl">GHS {Number(value).toFixed(2)}</strong></div>)}</div><p className="text-sm text-slate-400">Prepaid reserved: GHS {Number(data.balance.prepaid_reserved).toFixed(2)} · Invoice reserved: GHS {Number(data.balance.credit_reserved).toFixed(2)}. Only CRUUZ Finance can approve credit.</p></>}
+ {canFund&&pending&&<div className="space-y-3 rounded-xl border border-amber-400/30 p-4"><p>Unconfirmed invoice repayment: GHS {pending.amount.toFixed(2)}. Retry the same request to reconcile it before starting a new payment.</p><button disabled={busy||!!fundingReference||!recoveryReady} className={button} onClick={()=>void pay('repay')}>Reconcile repayment</button><p className="text-xs text-slate-400">If reconciliation fails, contact CRUUZ Finance before clearing browser data or switching devices.</p></div>}
+ {canFund&&!pending&&<div className="flex flex-wrap items-end gap-3"><label>Amount GHS<input type="number" min="0.01" step="0.01" className={field} value={amount} onChange={e=>setAmount(e.target.value)}/></label><button disabled={busy||!!fundingReference||!recoveryReady||validCompanyAmount(amount)===null} className={button} onClick={()=>void pay('funding')}>Add company funds with Paystack</button><button disabled={busy||!!fundingReference||!recoveryReady||validCompanyAmount(amount)===null} className="rounded-xl border border-white/15 p-3" onClick={()=>void pay('repay')}>Pay invoices from company wallet</button></div>}
  <div className="flex flex-wrap items-end gap-3"><label>Billing month<input type="month" className={field} value={month} onChange={e=>{statementGeneration.current++;setMonth(e.target.value);setStatement(null);}}/></label><button className={button} onClick={()=>void loadStatement()}>Load monthly statement</button>{statement&&<button className="text-sky-300" onClick={download}>Download CSV</button>}</div>{statement&&<div className="rounded-2xl border border-white/10 p-5"><h3 className="font-bold">{statement.company} · {statement.month}</h3><p>Total settled travel: GHS {Number(statement.total).toFixed(2)} · {statement.lines.length} journeys</p><p className="text-sm text-slate-400">Includes settled prepaid and approved invoice journeys. Top-ups are funding, not travel charges.</p></div>}
  <h3 className="font-bold">Recent funding and charges</h3>{data?.ledger?.length?data.ledger.map((row:BillingData["ledger"] extends (infer T)[] | undefined ? T : never)=><div key={row.id} className="flex flex-wrap justify-between border-b border-white/10 py-3"><span>{row.kind} · {new Date(row.created_at).toLocaleString()}</span><span>GHS {Number(row.amount).toFixed(2)}</span></div>):<p className="text-slate-400">No company ledger entries.</p>}<p className="text-xs text-slate-500">Up to 500 recent entries. Monthly exports contain all settled journeys in the selected month.</p></section>;
 }

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Node CommonJS built-in test runner. */
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -46,6 +47,6 @@ test("website wires challenge, scoped verification, stable repayment retry and s
  const billing=fs.readFileSync("components/business/CompanyTravelWorkspace.tsx","utf8");
  assert.match(login,/\/auth\/mfa\/verify-login/);assert.match(login,/\/auth\/mfa\/totp\/confirm/);
  assert.match(billing,/\/business-accounts\/funding\/verify/);
- assert.match(billing,/requestId:repayment.current\?\.requestId/);
+ assert.match(billing,/prepareRepayment\(storage,recoveryKey,value,pending\?\.requestId\?\?null/);
  assert.match(billing,/paymentInFlight.current/);
 });
